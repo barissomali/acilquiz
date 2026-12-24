@@ -1,0 +1,2586 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AcilQuiz Pro — Canlı Etkileşimli Quiz</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & Plus Jakarta Sans Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              dark: '#130b2c',
+              card: '#1f1347',
+              accent: '#7c3aed',
+              red: '#e21b3c',
+              blue: '#1368ce',
+              yellow: '#d89e00',
+              green: '#26890c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top right, #2e1065, #130b2c 55%, #090517);
+      min-height: 100vh;
+      color: #ffffff;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .kahoot-btn {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.35);
+    }
+    .kahoot-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.35);
+    }
+    .kahoot-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .glass-panel {
+      background: rgba(31, 19, 71, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Animasyonlar */
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.6); }
+      70% { box-shadow: 0 0 0 14px rgba(124, 58, 237, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
+    }
+    .pulse-ring { animation: pulseRing 2s infinite; }
+
+    @keyframes barGrow {
+      from { width: 0%; }
+    }
+    .bar-grow { animation: barGrow 0.7s ease-out forwards; }
+
+    /* Slider özelleştirme */
+    input[type="range"].quiz-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899);
+      outline: none;
+    }
+    input[type="range"].quiz-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #7c3aed;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    /* Özel scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 999px; }
+
+    /* QR kodu beyaz kutu */
+    #host-qrcode img, #host-qrcode canvas {
+      margin: 0 auto;
+      border-radius: 12px;
+    }
+
+    /* Podyum yükseklik geçişi */
+    .podium-step {
+      transition: height 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- Üst Bildirim (Toast) Alanı - alert() yerine -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Tam Ekran Görsel İnceleme Modalı (EKG / Radyoloji için) -->
+  <div id="image-lightbox" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/90 backdrop-blur-sm p-4" onclick="closeImageLightbox()">
+    <button class="absolute top-4 right-4 w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white text-2xl flex items-center justify-center" onclick="closeImageLightbox()">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <img id="lightbox-img" src="" alt="Tam ekran görsel" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain" onclick="event.stopPropagation()" />
+  </div>
+
+  <!-- Özel Onay / Mesaj Modalı -->
+  <div id="custom-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 animate-pop shadow-2xl border border-purple-500/30">
+      <h3 id="modal-title" class="text-xl font-extrabold mb-2 text-white">Bilgi</h3>
+      <p id="modal-message" class="text-purple-100/90 text-sm mb-6 leading-relaxed"></p>
+      <div class="flex justify-end gap-3" id="modal-actions">
+        <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold">Vazgeç</button>
+        <button id="modal-confirm-btn" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-bold">Tamam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Üst Navigasyon -->
+  <header class="w-full border-b border-white/10 bg-[#0d0720]/80 backdrop-blur-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('home')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center shadow-lg font-black text-xl">
+          AQ
+        </div>
+        <div>
+          <h1 class="text-lg font-black tracking-tight leading-none flex items-center gap-2">
+            AcilQuiz <span class="text-xs px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold uppercase">Pro</span>
+          </h1>
+          <p class="text-[11px] text-purple-200/70">Kahoot Pro Özellikli Canlı Eğitim Platformu</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Testlerim Hızlı Butonu -->
+        <button onclick="switchTab('quizzes')" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-folder-open"></i>
+          <span>Testlerim</span>
+        </button>
+        <!-- Bağlantı Durumu Rozeti -->
+        <span id="conn-badge" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="conn-badge-text">Yerel Mod (Sekmeler)</span>
+        </span>
+        <!-- Ses Aç/Kapa -->
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 transition" title="Ses Efektleri">
+          <i id="sound-icon" class="fa-solid fa-volume-high text-amber-300"></i>
+          <span class="hidden sm:inline" id="sound-label">Ses Açık</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ANA İÇERİK KONTEYNER -->
+  <main class="max-w-7xl mx-auto px-4 py-6 pb-16">
+
+    <!-- ======================= 1. ANA GİRİŞ / ROL SEÇİM EKRANI ======================= -->
+    <section id="view-home" class="animate-pop">
+      <div class="text-center max-w-3xl mx-auto mt-4 mb-10">
+        <span class="inline-block px-4 py-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-bold uppercase tracking-wider mb-4">
+          9 Soru Tipi • 4 Aşamalı Çözüm Akışı • Kopma Koruması
+        </span>
+        <h2 class="text-3xl sm:text-5xl font-black tracking-tight mb-4 bg-gradient-to-r from-white via-purple-100 to-pink-200 bg-clip-text text-transparent">
+          Eğitimi Oyuna, Her Soruyu Kalıcı Bilgiye Dönüştürün
+        </h2>
+        <p class="text-purple-200/80 text-sm sm:text-base leading-relaxed">
+          Katılımcılar cep telefonlarından QR kodu okutup PIN ile bağlansın. Her sorunun sonunda anlık puanlama, ardından <strong>detaylı çözüm ve gerekçe incelemesi</strong> gösterilsin.
+        </p>
+      </div>
+
+      <!-- Rol Kartları -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
+        <!-- Host -->
+        <button onclick="openHostLobby()" class="glass-panel rounded-3xl p-6 text-left hover:border-purple-400/60 hover:-translate-y-1 transition-all duration-200 group flex flex-col justify-between h-full">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-chalkboard-user"></i>
+            </div>
+            <h3 class="text-xl font-extrabold mb-2">Sunucu / Eğitmen</h3>
+            <p class="text-xs text-purple-200/80 leading-relaxed mb-4">Projektör ekranını aç, QR kod ve 6 haneli PIN oluştur, soruları ve çözümleri canlı yönet.</p>
+          </div>
+          <span class="inline-flex items-center gap-2 text-sm font-bold text-purple-300 group-hover:text-white">
+            Lobi Oluştur <i class="fa-solid fa-arrow-right"></i>
+          </span>
+        </button>
+
+        <!-- Katılımcı -->
+        <button onclick="switchTab('player')" class="glass-panel rounded-3xl p-6 text-left hover:border-emerald-400/60 hover:-translate-y-1 transition-all duration-200 group flex flex-col justify-between h-full">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-mobile-screen-button"></i>
+            </div>
+            <h3 class="text-xl font-extrabold mb-2">Katılımcı (Telefon)</h3>
+            <p class="text-xs text-purple-200/80 leading-relaxed mb-4">PIN ve nick girerek oyuna katıl. Bağlantın koparsa aynı nick ile kaldığın yerden devam et.</p>
+          </div>
+          <span class="inline-flex items-center gap-2 text-sm font-bold text-emerald-300 group-hover:text-white">
+            Oyuna Katıl <i class="fa-solid fa-arrow-right"></i>
+          </span>
+        </button>
+
+        <!-- Soru Editörü -->
+        <button onclick="switchTab('editor')" class="glass-panel rounded-3xl p-6 text-left hover:border-amber-400/60 hover:-translate-y-1 transition-all duration-200 group flex flex-col justify-between h-full">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </div>
+            <h3 class="text-xl font-extrabold mb-2">Testlerim & Editör</h3>
+            <p class="text-xs text-purple-200/80 leading-relaxed mb-4">Yeni test oluştur, kayıtlı testlerin arasından seç, 9 farklı soru tipinde düzenle.</p>
+          </div>
+          <span class="inline-flex items-center gap-2 text-sm font-bold text-amber-300 group-hover:text-white">
+            Testleri Yönet <i class="fa-solid fa-arrow-right"></i>
+          </span>
+        </button>
+
+        <!-- Bağlantı Ayarları -->
+        <button onclick="switchTab('settings')" class="glass-panel rounded-3xl p-6 text-left hover:border-pink-400/60 hover:-translate-y-1 transition-all duration-200 group flex flex-col justify-between h-full">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-105 transition">
+              <i class="fa-solid fa-wifi"></i>
+            </div>
+            <h3 class="text-xl font-extrabold mb-2">Bağlantı Ayarları</h3>
+            <p class="text-xs text-purple-200/80 leading-relaxed mb-4">Aynı Wi-Fi/yerel ağ için Firebase Realtime Database yapılandırmasını tanımla ve test et.</p>
+          </div>
+          <span class="inline-flex items-center gap-2 text-sm font-bold text-pink-300 group-hover:text-white">
+            Ağ Ayarları <i class="fa-solid fa-arrow-right"></i>
+          </span>
+        </button>
+      </div>
+
+      <!-- Hızlı Test Bilgisi -->
+      <div class="max-w-3xl mx-auto mt-10 glass-panel rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border-l-4 border-l-amber-400">
+        <div class="text-sm text-purple-100/90">
+          <i class="fa-solid fa-bolt text-amber-400 mr-2"></i>
+          <strong>Hızlı Test:</strong> Bu sayfayı aynı bilgisayarda <strong>yeni bir sekmede daha</strong> açıp birinde <em>Sunucu (Host)</em>, diğerinde <em>Katılımcı</em> seçerek sunucu kurmadan hemen deneyebilirsiniz. Cep telefonlarından gerçek canlı katılım için <em>Bağlantı Ayarları</em>ndan Firebase bilgilerinizi girin.
+        </div>
+        <button onclick="openNewTabForTest()" class="shrink-0 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">
+          Yeni Test Sekmesi Aç
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================= 2. HOST (SUNUCU / EĞİTMEN) EKRANI ======================= -->
+    <section id="view-host" class="hidden animate-pop">
+      <!-- Host Üst Kontrol Çubuğu -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <button onclick="confirmBackHome()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">
+            <i class="fa-solid fa-chevron-left mr-1"></i> Ana Menü
+          </button>
+          <span class="px-3 py-1.5 rounded-xl bg-purple-600/40 border border-purple-400/40 text-xs font-bold">
+            PIN: <span id="host-pin-mini" class="text-amber-300 font-black tracking-widest ml-1">------</span>
+          </span>
+          <span class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold">
+            <i class="fa-solid fa-users mr-1 text-emerald-400"></i>
+            <span id="host-player-count-mini">0</span> Oyuncu
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="host-phase-badge" class="px-3 py-1.5 rounded-xl bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-200">Lobi Bekleniyor</span>
+        </div>
+      </div>
+
+      <!-- HOST AŞAMA 0: LOBİ -->
+      <div id="host-phase-lobby" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Sol: PIN & QR Kod -->
+        <div class="lg:col-span-5 glass-panel rounded-3xl p-6 text-center flex flex-col items-center justify-between">
+          <div class="w-full">
+            <p class="text-purple-200/80 text-sm font-semibold uppercase tracking-widest mb-1">Katılmak için QR kodu okut veya PIN gir</p>
+            <div id="host-pin-display" class="text-5xl sm:text-6xl font-black tracking-[0.15em] text-amber-300 my-3 select-all cursor-pointer" onclick="copyText(document.getElementById('host-pin-display').innerText, 'PIN kopyalandı!')">
+              000000
+            </div>
+
+            <!-- Düzenlenebilir Yerel Ağ URL / IP -->
+            <div class="text-left mt-3 mb-4">
+              <label class="text-[11px] font-bold text-purple-200/70 uppercase block mb-1">
+                QR Kod Bağlantı Adresi (Yerel Wi-Fi IP'nizi yazabilirsiniz)
+              </label>
+              <div class="flex gap-2">
+                <input id="host-base-url" type="text" class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400" onchange="updateHostQRCode()" />
+                <button onclick="updateHostQRCode()" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold">
+                  Güncelle
+                </button>
+              </div>
+              <p class="text-[10px] text-purple-200/50 mt-1">Örnek: <code>http://192.168.1.45:5500/index.html</code></p>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl shadow-2xl my-2 inline-block">
+            <div id="host-qrcode"></div>
+          </div>
+
+          <p id="host-join-url-preview" class="text-[11px] text-purple-200/70 break-all mt-2 max-w-full"></p>
+        </div>
+
+        <!-- Sağ: Katılımcı Listesi & Başlat -->
+        <div class="lg:col-span-7 glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[420px]">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-2xl font-black">Katılımcı Lobisi</h2>
+                <p class="text-xs text-purple-200/70">Uygunsuz isimlerin üzerine gelip tek tıkla çıkarabilirsiniz.</p>
+              </div>
+              <div class="px-4 py-2 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-black text-xl">
+                <span id="host-lobby-count">0</span> <span class="text-xs font-semibold">Katılımcı</span>
+              </div>
+            </div>
+
+            <div id="host-lobby-players" class="flex flex-wrap gap-3 content-start min-h-[220px] p-4 rounded-2xl bg-black/25 border border-white/10">
+              <div class="w-full text-center py-12 text-purple-200/50 text-sm">
+                <i class="fa-solid fa-spinner fa-spin text-2xl mb-3 block"></i>
+                Katılımcıların QR kodu okutup nick girmesi bekleniyor...
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
+            <div class="text-xs text-purple-200/80">
+              <i class="fa-solid fa-layer-group text-amber-300 mr-1"></i>
+              Yüklü Quiz: <strong id="host-total-questions">9</strong> Soru (Tüm soru tipleri aktif)
+            </div>
+            <div class="flex gap-2">
+              <button onclick="regenerateHostPin()" class="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-sm font-bold">
+                <i class="fa-solid fa-rotate mr-1"></i> Yeni PIN
+              </button>
+              <button onclick="hostStartGame()" class="kahoot-btn px-8 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black text-base flex items-center gap-2">
+                Oyunu Başlat <i class="fa-solid fa-play"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOST AŞAMA 1: SORU & CEVAPLAR -->
+      <div id="host-phase-question" class="hidden space-y-5">
+        <div class="glass-panel rounded-3xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2">
+              <span id="host-q-number" class="px-3 py-1 rounded-full bg-purple-500/30 border border-purple-400/40 text-xs font-black">Soru 1 / 9</span>
+              <span id="host-q-type-badge" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black uppercase">Çoktan Seçmeli</span>
+              <span id="host-q-points-badge" class="px-3 py-1 rounded-full bg-white/10 text-xs font-bold">Standart Puan</span>
+            </div>
+            <button onclick="hostEndQuestionEarly()" class="px-4 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-xs font-bold">
+              Süreyi Bitir <i class="fa-solid fa-forward-step ml-1"></i>
+            </button>
+          </div>
+
+          <h2 id="host-q-text" class="text-2xl sm:text-4xl font-black text-center leading-tight my-4">
+            Soru metni burada görünecek
+          </h2>
+
+          <!-- Görsel / SVG Alanı + Sayaç & Yanıt Sayısı -->
+          <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-5 mt-6">
+            <!-- Sol: Sayaç -->
+            <div class="md:col-span-2 flex flex-col items-center justify-center">
+              <div id="host-timer-circle" class="w-24 h-24 rounded-full bg-gradient-to-br from-purple-600 to-fuchsia-600 border-4 border-white/30 flex items-center justify-center text-4xl font-black shadow-2xl pulse-ring">
+                20
+              </div>
+              <span class="text-[11px] uppercase tracking-wider text-purple-200/70 font-bold mt-2">Saniye</span>
+            </div>
+
+            <!-- Orta: Görsel / İnteraktif Bilgi -->
+            <div id="host-q-media" class="md:col-span-8 flex items-center justify-center min-h-[150px] bg-black/30 rounded-2xl p-4 border border-white/10">
+              <span class="text-purple-200/50 text-sm">Soruya ait görsel veya ipucu</span>
+            </div>
+
+            <!-- Sağ: Cevaplayan Kişi Sayısı -->
+            <div class="md:col-span-2 flex flex-col items-center justify-center">
+              <div class="w-24 h-24 rounded-2xl bg-black/40 border border-white/15 flex flex-col items-center justify-center shadow-xl">
+                <span id="host-answered-count" class="text-4xl font-black text-emerald-400">0</span>
+                <span class="text-[11px] text-purple-200/70 font-bold">/ <span id="host-answered-total">0</span></span>
+              </div>
+              <span class="text-[11px] uppercase tracking-wider text-purple-200/70 font-bold mt-2">Yanıtlayan</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alt: Host Ekranındaki Şıklar / Önizleme -->
+        <div id="host-q-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- HOST AŞAMA 2: SONUÇLAR & DAĞILIM GRAFİĞİ -->
+      <div id="host-phase-results" class="hidden space-y-5">
+        <div class="glass-panel rounded-3xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Aşama 2 / 4</span>
+              <h2 class="text-2xl sm:text-3xl font-black">Yanıt Dağılımı & Sonuçlar</h2>
+            </div>
+            <button onclick="hostShowExplanation()" class="kahoot-btn px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-2">
+              <i class="fa-solid fa-lightbulb"></i> Sorunun Çözümünü Göster
+            </button>
+          </div>
+
+          <div id="host-results-chart" class="space-y-4 my-4"></div>
+        </div>
+      </div>
+
+      <!-- HOST AŞAMA 3: SORUNUN İNCELENMESİ / DETAYLI ÇÖZÜM -->
+      <div id="host-phase-explanation" class="hidden space-y-5">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 border-2 border-emerald-400/50 shadow-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 text-2xl">
+                <i class="fa-solid fa-microscope"></i>
+              </div>
+              <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-emerald-300">Aşama 3 / 4 • Sorunun İncelenmesi</span>
+                <h2 class="text-2xl sm:text-3xl font-black">Doğru Çözüm ve Klinik/Teknik Gerekçe</h2>
+              </div>
+            </div>
+            <button onclick="hostShowLeaderboard()" class="kahoot-btn px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-black text-sm flex items-center gap-2">
+              Sıralamayı Gör <i class="fa-solid fa-trophy"></i>
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 mb-5">
+            <span class="text-xs font-bold uppercase text-emerald-300 block mb-1">Doğru Cevap</span>
+            <p id="host-exp-correct-answer" class="text-lg sm:text-xl font-black text-white"></p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-black/30 border border-white/10">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              <i class="fa-solid fa-book-medical mr-1"></i> Detaylı Açıklama
+            </h4>
+            <p id="host-exp-text" class="text-base sm:text-lg text-purple-50 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOST AŞAMA 4: ARA SIRALAMA (LEADERBOARD) -->
+      <div id="host-phase-leaderboard" class="hidden space-y-5">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-4xl mx-auto">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-amber-300">Aşama 4 / 4</span>
+              <h2 class="text-3xl font-black flex items-center gap-2">
+                <i class="fa-solid fa-ranking-star text-amber-400"></i> İlk 5 Liderlik Tablosu
+              </h2>
+            </div>
+            <button onclick="hostNextQuestion()" class="kahoot-btn px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-base flex items-center gap-2">
+              <span id="host-next-btn-label">Sonraki Soru</span> <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+
+          <div id="host-leaderboard-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- HOST OYUN SONU: PODYUM & CSV RAPOR -->
+      <div id="host-phase-podium" class="hidden space-y-6">
+        <div class="glass-panel rounded-3xl p-6 sm:p-10 text-center">
+          <span class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-widest mb-3">
+            Oyun Tamamlandı
+          </span>
+          <h2 class="text-3xl sm:text-5xl font-black mb-8">🏆 Şampiyonlar Podyumu</h2>
+
+          <!-- Podyum Sütunları -->
+          <div class="flex items-end justify-center gap-3 sm:gap-6 h-64 max-w-2xl mx-auto mb-8">
+            <!-- 2. -->
+            <div class="flex-1 flex flex-col items-center justify-end h-full">
+              <div id="podium-name-2" class="font-extrabold text-sm sm:text-base mb-1 truncate max-w-full">-</div>
+              <div id="podium-score-2" class="text-xs text-purple-200 mb-2">0 p</div>
+              <div class="w-full h-36 rounded-t-2xl bg-gradient-to-b from-slate-300 to-slate-500 text-slate-950 font-black text-4xl flex items-start justify-center pt-4 shadow-xl podium-step">
+                2
+              </div>
+            </div>
+            <!-- 1. -->
+            <div class="flex-1 flex flex-col items-center justify-end h-full">
+              <i class="fa-solid fa-crown text-amber-400 text-3xl mb-1 animate-bounce"></i>
+              <div id="podium-name-1" class="font-black text-base sm:text-lg text-amber-300 mb-1 truncate max-w-full">-</div>
+              <div id="podium-score-1" class="text-xs text-amber-200 font-bold mb-2">0 p</div>
+              <div class="w-full h-48 rounded-t-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-5xl flex items-start justify-center pt-4 shadow-2xl podium-step">
+                1
+              </div>
+            </div>
+            <!-- 3. -->
+            <div class="flex-1 flex flex-col items-center justify-end h-full">
+              <div id="podium-name-3" class="font-extrabold text-sm sm:text-base mb-1 truncate max-w-full">-</div>
+              <div id="podium-score-3" class="text-xs text-purple-200 mb-2">0 p</div>
+              <div class="w-full h-28 rounded-t-2xl bg-gradient-to-b from-orange-400 to-orange-700 text-white font-black text-3xl flex items-start justify-center pt-4 shadow-xl podium-step">
+                3
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="downloadCSVReport()" class="kahoot-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center gap-2">
+              <i class="fa-solid fa-file-csv text-lg"></i> Detaylı Excel / CSV Rapor İndir
+            </button>
+            <button onclick="openHostLobby()" class="px-6 py-3 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+              <i class="fa-solid fa-rotate-right mr-1"></i> Yeni Oyun Başlat
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 3. KATILIMCI (TELEFON) EKRANI ======================= -->
+    <section id="view-player" class="hidden animate-pop max-w-xl mx-auto">
+      <!-- Katılım Formu -->
+      <div id="player-join-card" class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl mt-4">
+        <div class="text-center mb-6">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg">
+            <i class="fa-solid fa-gamepad"></i>
+          </div>
+          <h2 class="text-2xl font-black">Oyuna Katıl</h2>
+          <p class="text-xs text-purple-200/80 mt-1">
+            Bağlantın koparsa aynı <strong>PIN</strong> ve <strong>Nick</strong> ile puanın kaybolmadan kaldığın yerden devam edersin.
+          </p>
+        </div>
+
+        <form id="player-join-form" onsubmit="handlePlayerJoin(event)" class="space-y-4">
+          <div>
+            <label class="text-xs font-bold uppercase tracking-wider text-purple-200/80 block mb-1.5">Oyun PIN Kodu</label>
+            <input id="player-input-pin" type="text" inputmode="numeric" maxlength="6" placeholder="Örn: 482910" required
+              class="w-full text-center text-3xl font-black tracking-[0.2em] bg-black/40 border-2 border-white/20 focus:border-emerald-400 rounded-2xl py-3.5 text-amber-300 outline-none" />
+          </div>
+
+          <div>
+            <label class="text-xs font-bold uppercase tracking-wider text-purple-200/80 block mb-1.5">Adınız / Nick</label>
+            <input id="player-input-nick" type="text" maxlength="20" placeholder="Örn: Dr. Ahmet" required
+              class="w-full text-center text-xl font-bold bg-black/40 border-2 border-white/20 focus:border-emerald-400 rounded-2xl py-3.5 text-white outline-none" />
+          </div>
+
+          <button type="submit" class="kahoot-btn w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 text-white font-black text-lg mt-2">
+            Katıl / Devam Et
+          </button>
+        </form>
+
+        <button onclick="switchTab('home')" class="w-full mt-4 py-2 text-xs font-bold text-purple-200/70 hover:text-white">
+          <i class="fa-solid fa-chevron-left mr-1"></i> Ana Menüye Dön
+        </button>
+      </div>
+
+      <!-- Katılımcı Aktif Oyun Ekranı -->
+      <div id="player-game-container" class="hidden space-y-4">
+        <!-- Üst Mini Durum Çubuğu -->
+        <div class="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center font-black text-xs" id="player-avatar-letter">A</span>
+            <div>
+              <div id="player-header-nick" class="font-extrabold text-sm leading-none">Oyuncu</div>
+              <div class="text-[10px] text-purple-200/70">PIN: <span id="player-header-pin">000000</span></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-amber-300 font-black" id="player-header-score">0 Puan</div>
+            <div class="text-[10px] text-emerald-300 font-bold" id="player-header-streak">Seri: 0 🔥</div>
+          </div>
+        </div>
+
+        <!-- Katılımcı: Lobi Bekleme -->
+        <div id="player-phase-lobby" class="glass-panel rounded-3xl p-8 text-center">
+          <div class="w-20 h-20 rounded-full bg-emerald-500/20 border-4 border-emerald-400/50 flex items-center justify-center mx-auto mb-4 text-3xl text-emerald-300">
+            <i class="fa-solid fa-check"></i>
+          </div>
+          <h3 class="text-2xl font-black mb-2">İçeridesin!</h3>
+          <p class="text-sm text-purple-200/80 mb-4">Adın projektör ekranında görünüyor. Eğitmenin oyunu başlatmasını bekle.</p>
+          <button onclick="playerLeaveSession()" class="text-xs text-rose-300 hover:text-rose-200 underline">Oturumdan Çık</button>
+        </div>
+
+        <!-- Katılımcı: Soru & Yanıt Ekranı -->
+        <div id="player-phase-question" class="hidden space-y-4">
+          <div class="glass-panel rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <span id="player-q-badge" class="px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase">Soru</span>
+              <span id="player-q-timer" class="text-sm font-black text-amber-300">20s</span>
+            </div>
+            <h3 id="player-q-text" class="text-base sm:text-lg font-extrabold leading-snug"></h3>
+          </div>
+          <div id="player-input-area"></div>
+          <div id="player-answered-wait" class="hidden glass-panel rounded-3xl p-8 text-center">
+            <i class="fa-solid fa-hourglass-half fa-spin text-4xl text-amber-300 mb-3"></i>
+            <h4 class="text-xl font-black mb-1">Yanıtın Alındı!</h4>
+            <p class="text-xs text-purple-200/80">Süre bittiğinde sonuçlar açıklanacak...</p>
+          </div>
+        </div>
+
+        <!-- Katılımcı: Sonuçlar -->
+        <div id="player-phase-results" class="hidden glass-panel rounded-3xl p-8 text-center">
+          <div id="player-result-icon" class="w-24 h-24 rounded-full mx-auto mb-4 flex items-center justify-center text-5xl bg-emerald-500 shadow-2xl">
+            <i class="fa-solid fa-check"></i>
+          </div>
+          <h3 id="player-result-title" class="text-3xl font-black mb-1">Doğru!</h3>
+          <div id="player-result-points" class="text-xl font-extrabold text-amber-300 mb-3">+0 Puan</div>
+          <div id="player-result-rank" class="text-sm text-purple-200/80"></div>
+        </div>
+
+        <!-- Katılımcı: Çözüm İnceleme -->
+        <div id="player-phase-explanation" class="hidden glass-panel rounded-3xl p-6 space-y-4 border border-emerald-400/40">
+          <div class="text-xs font-black uppercase text-emerald-300"><i class="fa-solid fa-microscope mr-1"></i> Sorunun Çözümü</div>
+          <div class="p-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/30">
+            <span class="text-[10px] uppercase text-emerald-200 font-bold block">Doğru Cevap</span>
+            <p id="player-exp-correct" class="font-black text-white text-base"></p>
+          </div>
+          <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-purple-100 leading-relaxed">
+            <p id="player-exp-text"></p>
+          </div>
+        </div>
+
+        <!-- Katılımcı: Ara Sıralama -->
+        <div id="player-phase-leaderboard" class="hidden glass-panel rounded-3xl p-8 text-center">
+          <i class="fa-solid fa-ranking-star text-5xl text-amber-400 mb-3"></i>
+          <h3 class="text-xl font-black mb-1">Anlık Sıralaman</h3>
+          <div id="player-lb-rank" class="text-6xl font-black text-amber-300 my-2">#1</div>
+          <p class="text-xs text-purple-200/80">Yeni soru birazdan başlıyor...</p>
+        </div>
+
+        <!-- Katılımcı: Oyun Sonu Podyum -->
+        <div id="player-phase-podium" class="hidden glass-panel rounded-3xl p-8 text-center">
+          <i class="fa-solid fa-trophy text-5xl text-amber-400 mb-3"></i>
+          <h3 class="text-2xl font-black mb-2">Oyun Bitti!</h3>
+          <div id="player-final-rank" class="text-5xl font-black text-amber-300 my-2">#1</div>
+          <div id="player-final-score" class="text-lg font-bold text-emerald-300 mb-5">0 Puan</div>
+          <button onclick="playerLeaveSession()" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">Çıkış Yap</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 4. SORU EDİTÖRÜ EKRANI ======================= -->
+    <section id="view-editor" class="hidden animate-pop space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Aktif Test: <span id="editor-active-quiz-name">Acil Tıp Örnek Seti</span></span>
+          <h2 class="text-2xl font-black">Soru Editörü & Canlı Ön İzleme</h2>
+          <p class="text-xs text-purple-200/70">9 farklı soru tipinde soru ekleyin, fotoğraf/video/ses bağlayın ve ön izlemede görün.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="switchTab('quizzes')" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold">
+            <i class="fa-solid fa-folder-open mr-1"></i> Testlerim
+          </button>
+          <button onclick="switchTab('home')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">
+            <i class="fa-solid fa-chevron-left mr-1"></i> Ana Menü
+          </button>
+          <button onclick="exportQuizJSON()" class="px-3 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-600 text-xs font-bold">
+            <i class="fa-solid fa-download mr-1"></i> JSON Dışa Aktar
+          </button>
+          <label class="px-3 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-upload mr-1"></i> JSON İçe Aktar
+            <input type="file" accept=".json" class="hidden" onchange="importQuizJSON(event)" />
+          </label>
+          <button onclick="resetSampleQuiz()" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold">
+            Örnek Seti Sıfırla
+          </button>
+        </div>
+      </div>
+
+      <!-- Yeni Soru Ekleme / Düzenleme Formu + CANLI ÖN İZLEME -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <!-- Sol: Form (7 kolon) -->
+        <div class="xl:col-span-7 glass-panel rounded-3xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-extrabold"><i class="fa-solid fa-plus-circle text-emerald-400 mr-2"></i><span id="editor-form-title">Yeni Soru Ekle</span></h3>
+            <button type="button" id="ed-cancel-edit-btn" onclick="cancelEditQuestion()" class="hidden px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">
+              Düzenlemeyi İptal Et
+            </button>
+          </div>
+          <form id="editor-add-form" onsubmit="handleEditorAddQuestion(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="text-xs font-bold text-purple-200/80 block mb-1">Soru Metni</label>
+              <input id="ed-question" type="text" required placeholder="Soruyu buraya yazın..." oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-purple-400" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-purple-200/80 block mb-1">Soru Tipi (9 Tipin Tamamı)</label>
+              <select id="ed-type" class="w-full bg-black/60 border border-white/15 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-purple-400" onchange="toggleEditorTypeFields(); updateLivePreview();">
+                <option value="quiz">Çoktan Seçmeli (4 Şık)</option>
+                <option value="tf">Doğru / Yanlış</option>
+                <option value="multi">Çoklu Seçim (Birden fazla doğru)</option>
+                <option value="puzzle">Sıralama / Önceliklendirme (Puzzle)</option>
+                <option value="type">Kısa Yanıt (Metin)</option>
+                <option value="slider">Kaydırıcı (Sayısal Tahmin)</option>
+                <option value="pin">Görsel Üzerinde İşaretleme (Pin)</option>
+                <option value="poll">Anket (Puansız)</option>
+                <option value="wordcloud">Kelime Bulutu (Puansız)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-bold text-purple-200/80 block mb-1">Süre (sn)</label>
+                <input id="ed-time" type="number" min="5" max="120" value="20" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-purple-400" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-purple-200/80 block mb-1">Puan</label>
+                <input id="ed-points" type="number" min="0" max="2000" step="100" value="1000" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-purple-400" />
+              </div>
+            </div>
+
+            <!-- Şık Alanları (quiz, multi, puzzle, poll) -->
+            <div id="ed-options-container" class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="ed-opt-0" type="text" placeholder="Şık 1 (Kırmızı ▲)" oninput="updateLivePreview()" class="bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              <input id="ed-opt-1" type="text" placeholder="Şık 2 (Mavi ◆)" oninput="updateLivePreview()" class="bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              <input id="ed-opt-2" type="text" placeholder="Şık 3 (Sarı ●)" oninput="updateLivePreview()" class="bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              <input id="ed-opt-3" type="text" placeholder="Şık 4 (Yeşil ■)" oninput="updateLivePreview()" class="bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+            </div>
+
+            <!-- Slider Alanları -->
+            <div id="ed-slider-container" class="hidden md:col-span-2 grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div>
+                <label class="text-[10px] font-bold text-purple-200/70">Min</label>
+                <input id="ed-slider-min" type="number" value="0" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-purple-200/70">Max</label>
+                <input id="ed-slider-max" type="number" value="100" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-purple-200/70">Hedef</label>
+                <input id="ed-slider-target" type="number" value="50" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-purple-200/70">Tolerans (±)</label>
+                <input id="ed-slider-tol" type="number" value="10" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-purple-200/70">Birim</label>
+                <input id="ed-slider-unit" type="text" placeholder="/dk, mg" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <!-- Doğru Cevap Alanı -->
+            <div id="ed-correct-container" class="md:col-span-2">
+              <label id="ed-correct-label" class="text-xs font-bold text-purple-200/80 block mb-1">Doğru Cevap (Şık no 1-4; Çoklu seçim için örn: 1,2,4; Kısa yanıt için virgülle ayırın)</label>
+              <input id="ed-correct" type="text" placeholder="Örn: 1" oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-4 py-2.5 text-sm" />
+            </div>
+
+            <!-- Medya Ekleme (Fotoğraf / Video / Ses) -->
+            <div class="md:col-span-2 p-4 rounded-2xl bg-black/25 border border-white/10 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                  <i class="fa-solid fa-photo-film mr-1"></i> Medya Ekle (Fotoğraf, Video veya Ses)
+                </label>
+                <button type="button" onclick="clearEditorMedia()" class="text-[11px] text-rose-300 hover:text-rose-200 underline">Medyayı Temizle</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="ed-media-type" onchange="updateLivePreview()" class="bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs outline-none">
+                  <option value="none">Medya Yok</option>
+                  <option value="image">Fotoğraf / EKG / Radyoloji</option>
+                  <option value="video">Video (MP4 / WebM / YouTube)</option>
+                  <option value="audio">Ses (MP3 / WAV / Kalp Sesi)</option>
+                </select>
+                <input id="ed-media-url" type="text" placeholder="URL yapıştırın (opsiyonel)..." oninput="editorMediaDataUrl = ''; updateLivePreview();" class="sm:col-span-2 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-xs outline-none" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="px-3 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-upload"></i> Dosyadan Yükle (Foto / Video / Ses)
+                  <input id="ed-media-file" type="file" accept="image/*,video/*,audio/*" class="hidden" onchange="handleEditorMediaFile(event)" />
+                </label>
+                <span id="ed-media-status" class="text-[11px] text-purple-200/70">Dosya seçilmedi.</span>
+              </div>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="text-xs font-bold text-emerald-300 block mb-1">Sorunun İncelenmesi / Çözüm Açıklaması</label>
+              <textarea id="ed-explanation" rows="2" placeholder="Soru sonrası gösterilecek detaylı gerekçe..." oninput="updateLivePreview()" class="w-full bg-black/40 border border-white/15 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-emerald-400"></textarea>
+            </div>
+
+            <div class="md:col-span-2 flex justify-end">
+              <button type="submit" id="ed-submit-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-black">
+                Soruyu Listeye Ekle
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Sağ: Canlı Ön İzleme Paneli (5 kolon) -->
+        <div class="xl:col-span-5 glass-panel rounded-3xl p-5 sticky top-20">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-black uppercase tracking-wider text-amber-300">
+              <i class="fa-solid fa-eye mr-1.5"></i> Canlı Ön İzleme
+            </h3>
+            <div class="flex gap-1 bg-black/40 p-1 rounded-xl border border-white/10">
+              <button type="button" id="prev-tab-host" onclick="setPreviewTab('host')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 text-white">Eğitmen</button>
+              <button type="button" id="prev-tab-player" onclick="setPreviewTab('player')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-200/80 hover:text-white">Telefon</button>
+              <button type="button" id="prev-tab-solution" onclick="setPreviewTab('solution')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-200/80 hover:text-white">Çözüm</button>
+            </div>
+          </div>
+
+          <div id="editor-live-preview" class="min-h-[340px] rounded-2xl bg-[#0e0821] border border-white/10 p-4 flex flex-col justify-between overflow-hidden">
+            <!-- JS ile gerçek zamanlı doldurulur -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Mevcut Sorular Listesi -->
+      <div class="glass-panel rounded-3xl p-6">
+        <h3 class="text-lg font-extrabold mb-4">Yüklü Sorular (<span id="editor-count">0</span>)</h3>
+        <div id="editor-question-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ======================= 4.5. TESTLERİM (QUIZ YÖNETİMİ) EKRANI ======================= -->
+    <section id="view-quizzes" class="hidden animate-pop space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-black">Testlerim & Yeni Test Oluştur</h2>
+          <p class="text-xs text-purple-200/70">Hazırladığınız tüm testleri ayrı ayrı saklayın, düzenleyin veya tek tıkla canlı lobi başlatın.</p>
+        </div>
+        <button onclick="switchTab('home')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">
+          <i class="fa-solid fa-chevron-left mr-1"></i> Ana Menü
+        </button>
+      </div>
+
+      <!-- Yeni Test Oluşturma Formu -->
+      <form onsubmit="handleCreateNewQuiz(event)" class="glass-panel rounded-3xl p-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end border border-emerald-400/30">
+        <div class="flex-1">
+          <label class="text-xs font-bold text-emerald-300 uppercase tracking-wider block mb-1.5">
+            <i class="fa-solid fa-folder-plus mr-1"></i> Yeni Test Adı
+          </label>
+          <input id="new-quiz-title" type="text" required placeholder="Örn: EKG Temel Eğitim Testi, Travma Sınavı..." class="w-full bg-black/40 border border-white/15 focus:border-emerald-400 rounded-xl px-4 py-2.5 text-sm outline-none text-white" />
+        </div>
+        <button type="submit" class="kahoot-btn px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shrink-0">
+          + Yeni Test Oluştur
+        </button>
+      </form>
+
+      <!-- Kayıtlı Testler Listesi -->
+      <div id="quizzes-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ======================= 5. BAĞLANTI AYARLARI (FIREBASE) ======================= -->
+    <section id="view-settings" class="hidden animate-pop max-w-2xl mx-auto space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-black">Ağ & Firebase Ayarları</h2>
+          <p class="text-xs text-purple-200/70">Aynı Wi-Fi veya internet üzerinden cep telefonlarından canlı katılım için Firebase yapılandırması.</p>
+        </div>
+        <button onclick="switchTab('home')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">
+          <i class="fa-solid fa-chevron-left mr-1"></i> Ana Menü
+        </button>
+      </div>
+
+      <div class="glass-panel rounded-3xl p-6 space-y-4">
+        <div class="p-4 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-xs leading-relaxed text-purple-100">
+          <p class="font-bold text-indigo-300 mb-1"><i class="fa-solid fa-circle-info mr-1"></i> Nasıl Çalışır?</p>
+          <ul class="list-disc list-inside space-y-1">
+            <li><strong>Varsayılan Mod (Yerel Sekme):</strong> Hiçbir ayar yapmadan aynı bilgisayarda 2 sekme açıp anında test edebilirsiniz (<code>BroadcastChannel + localStorage</code>).</li>
+            <li><strong>Canlı Wi-Fi / Mobil Mod (Firebase):</strong> Aşağıya kendi Firebase <code>firebaseConfig</code> JSON bilginizi yapıştırıp kaydettiğinizde cep telefonlarından QR kodla gerçek zamanlı bağlanılır.</li>
+          </ul>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold uppercase text-purple-200/80 block mb-1.5">Firebase Config (JSON)</label>
+          <textarea id="firebase-config-input" rows="8" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "databaseURL": "https://proje-default-rtdb.firebaseio.com",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}' class="w-full font-mono text-xs bg-black/50 border border-white/15 rounded-2xl p-4 text-emerald-300 outline-none focus:border-purple-400"></textarea>
+        </div>
+
+        <div class="flex flex-wrap gap-3 justify-end">
+          <button onclick="clearFirebaseConfig()" class="px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-bold">
+            Yerel Moda Dön
+          </button>
+          <button onclick="saveFirebaseConfig()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+            Kaydet ve Bağlan
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Firebase Compat CDN (dinamik başlatma için) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    /* =========================================================================
+       1. ÖRNEK SORU SETİ (9 FARKLI TİP, ÇÖZÜMLERİ DOLU)
+       ========================================================================= */
+    const DEFAULT_QUESTIONS = [
+      {
+        id: 'q1',
+        type: 'quiz',
+        question: 'Yetişkin bir hastada kardiyak arrest (CPR) sırasında önerilen göğüs basısı hızı dakikada kaç olmalıdır?',
+        time: 20,
+        points: 1000,
+        options: ['60 – 80 / dk', '100 – 120 / dk', '140 – 160 / dk', '80 – 90 / dk'],
+        correct: 1,
+        explanation: 'AHA/ERC güncel kılavuzlarına göre etkili kardiyopulmoner resüsitasyon için göğüs basısı hızı 100–120/dk, derinliği ise yetişkinlerde 5–6 cm olmalıdır. Göğüs kafesinin her bası sonrası tam gevşemesine izin verilmelidir.'
+      },
+      {
+        id: 'q2',
+        type: 'tf',
+        question: 'Anafilaktik şok tedavisinde ilk tercih adrenalin uygulama yolu İV (damar içi) puşedir.',
+        time: 15,
+        points: 1000,
+        options: ['Doğru', 'Yanlış'],
+        correct: 1,
+        explanation: 'Yanlıştır! Anafilakside ilk basamak adrenalin 0.3–0.5 mg İM (kas içi) olarak uyluk anterolateraline (vastus lateralis) uygulanır. İV uygulama sadece dirençli şok/arrest durumunda, dilüe edilerek ve yakın monitörizasyonla yapılır.'
+      },
+      {
+        id: 'q3',
+        type: 'multi',
+        question: 'Akut koroner sendrom (MI) şüphesinde aşağıdakilerden hangileri ilk değerlendirme/tedavide yer alır? (Birden fazla seçiniz)',
+        time: 25,
+        points: 1000,
+        options: ['10 dk içinde 12 derivasyon EKG', 'Asetilsalisilik asit (Aspirin) çiğnetme', 'Rutin yüksek akımlı O2 (SpO2 > %94 olsa bile)', 'Monitörizasyon ve damar yolu'],
+        correct: [0, 1, 3],
+        explanation: 'İlk 10 dakikada EKG çekimi, Aspirin (150–300 mg çiğnetme), monitörizasyon ve damar yolu standarttır. SpO2 ≥ %90–94 olan hastalarda rutin oksijen tedavisi önerilmez.'
+      },
+      {
+        id: 'q4',
+        type: 'puzzle',
+        question: 'Şoktaki travma hastasında ABCDE primer yaklaşım sırasını yukarıdan aşağıya doğru dizin:',
+        time: 30,
+        points: 1500,
+        options: [
+          'Hava yolu (Airway) + servikal stabilizasyon',
+          'Solunum (Breathing) ve ventilasyon',
+          'Dolaşım (Circulation) ve kanama kontrolü',
+          'Nörolojik değerlendirme (Disability)'
+        ],
+        correct: [0, 1, 2, 3],
+        explanation: 'Travmada primer bakı daima A → B → C → D → E sırasıyla yapılır. En hızlı öldüren problem önce çözülür (hava yolu obstrüksiyonu > solunum yetmezliği > kanama/şok).'
+      },
+      {
+        id: 'q5',
+        type: 'type',
+        question: 'Gözlerini ağrılı uyaranla açan, anlamsız kelimeler çıkaran ve ağrıya lokalize eden bir hastanın Glasgow Koma Skoru (GKS) kaçtır?',
+        time: 25,
+        points: 1000,
+        acceptedAnswers: ['10', 'on', 'gks 10'],
+        explanation: 'Doğru yanıt 10\'dur. Göz açma (E): ağrıya = 2, Sözel yanıt (V): uygunsuz/anlamsız kelimeler = 3, Motor yanıt (M): ağrıya lokalize = 5. Toplam: 2 + 3 + 5 = 10.'
+      },
+      {
+        id: 'q6',
+        type: 'slider',
+        question: 'Normal bir yetişkinin istirahatteki dakikada ortalama kalp hızı (nabız) alt sınırı kaçtır?',
+        time: 20,
+        points: 1000,
+        min: 30,
+        max: 120,
+        target: 60,
+        tolerance: 10,
+        unit: '/dk',
+        explanation: 'Normal istirahat nabzı yetişkinde 60–100/dk arasındadır. 60/dk altı sinüs bradikardisi, 100/dk üstü ise sinüs taşikardisi olarak tanımlanır.'
+      },
+      {
+        id: 'q7',
+        type: 'pin',
+        question: 'Aşağıdaki örnek EKG ritim şemasında QRS kompleksinin (ventriküler depolarizasyon) tepesine dokunarak işaretleyin:',
+        time: 25,
+        points: 1000,
+        targetX: 50,
+        targetY: 22,
+        radius: 16,
+        explanation: 'En yüksek sivri tepe noktası olan R dalgası, QRS kompleksinin merkezidir ve ventriküler depolarizasyonu temsil eder.'
+      },
+      {
+        id: 'q8',
+        type: 'poll',
+        question: 'Acil serviste en çok zorlandığınız veya tekrar eğitim istediğiniz konu hangisidir?',
+        time: 20,
+        points: 0,
+        options: ['EKG ve Aritmi Yönetimi', 'Çocuk Acil Doz Hesapları', 'Travma ve Ultrason (FAST)', 'Hava Yolu ve Entübasyon'],
+        correct: null,
+        explanation: 'Bu bir anket sorusudur (puansızdır). Katılımcıların öncelikli eğitim ihtiyaçlarını anlık olarak belirlemek için kullanılır.'
+      },
+      {
+        id: 'q9',
+        type: 'wordcloud',
+        question: 'Acil servis nöbetini tek bir kelimeyle özetleyin:',
+        time: 20,
+        points: 0,
+        correct: null,
+        explanation: 'Kelime bulutu soruları puansızdır; ekip atmosferini ölçmek ve oturum başında/sonunda etkileşimi artırmak için harikadır.'
+      }
+    ];
+
+    /* =========================================================================
+       2. SES EFEKTLERİ (WEB AUDIO API)
+       ========================================================================= */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.15, type = 'sine', gainVal = 0.15) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playSFX(kind) {
+      if (!soundEnabled) return;
+      if (kind === 'tick') playTone(880, 0.06, 'triangle', 0.07);
+      if (kind === 'correct') {
+        playTone(523.25, 0.12, 'triangle', 0.18);
+        setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.18), 100);
+        setTimeout(() => playTone(783.99, 0.28, 'triangle', 0.2), 200);
+      }
+      if (kind === 'wrong') {
+        playTone(220, 0.2, 'sawtooth', 0.14);
+        setTimeout(() => playTone(164.81, 0.3, 'sawtooth', 0.14), 160);
+      }
+      if (kind === 'gong') {
+        playTone(392, 0.35, 'sine', 0.22);
+        setTimeout(() => playTone(261.63, 0.45, 'sine', 0.22), 180);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').className = soundEnabled
+        ? 'fa-solid fa-volume-high text-amber-300'
+        : 'fa-solid fa-volume-xmark text-slate-400';
+      document.getElementById('sound-label').textContent = soundEnabled ? 'Ses Açık' : 'Sessiz';
+    }
+
+    /* =========================================================================
+       3. BİLDİRİM (TOAST) & MODAL YARDIMCILARI
+       ========================================================================= */
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-indigo-600/95 border-indigo-400/50',
+        success: 'bg-emerald-600/95 border-emerald-400/50',
+        error: 'bg-rose-600/95 border-rose-400/50',
+        warning: 'bg-amber-500/95 border-amber-300/50 text-slate-950'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-sm font-bold shadow-2xl animate-pop ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('modal-cancel-btn').onclick = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      document.getElementById('modal-confirm-btn').onclick = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        if (onConfirm) onConfirm();
+      };
+    }
+
+    function copyText(text, msg = 'Kopyalandı!') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(msg, 'success');
+    }
+
+    /* =========================================================================
+       4. GLOBAL DURUM & ÇİFT MODLU SENKRONİZASYON (BroadcastChannel + Firebase)
+       ========================================================================= */
+    let questions = [];
+    let quizzes = [];
+    let activeQuizId = null;
+    let useFirebase = false;
+    let fbDb = null;
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('acilquiz_pro_channel') : null;
+
+    // Host durumu
+    let hostPin = null;
+    let hostState = null;
+    let hostTimerInterval = null;
+    let qrCodeInstance = null;
+    let hostUnsubscribe = null;
+
+    // Katılımcı durumu
+    let playerSession = null;
+    let playerUnsubscribe = null;
+    let playerLocalTimer = null;
+    let lastRenderedQuestionKey = null;
+
+    /* =========================================================================
+       4.1. FIREBASE & YEREL SENKRONİZASYON (BroadcastChannel + localStorage)
+       ========================================================================= */
+    function updateConnBadge() {
+      const badge = document.getElementById('conn-badge');
+      const text = document.getElementById('conn-badge-text');
+      if (!badge || !text) return;
+      if (useFirebase && fbDb) {
+        badge.className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5';
+        text.textContent = 'Canlı Firebase (Wi-Fi / Mobil)';
+      } else {
+        badge.className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5';
+        text.textContent = 'Yerel Mod (Sekmeler)';
+      }
+    }
+
+    function initFirebaseFromStorage() {
+      const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAVprue1fHaPStr64P2FUzZkUVXcXtI8Rg",
+        authDomain: "acilquiz.firebaseapp.com",
+        databaseURL: "https://acilquiz-default-rtdb.firebaseio.com",
+        projectId: "acilquiz",
+        storageBucket: "acilquiz.firebasestorage.app",
+        messagingSenderId: "129016488190",
+        appId: "1:129016488190:web:2cc63ce753fa727d3445af",
+        measurementId: "G-Y5CZXHJ1LC"
+      };
+      try {
+        const raw = localStorage.getItem('acilquiz_firebase_config');
+        const config = raw ? JSON.parse(raw) : DEFAULT_FIREBASE_CONFIG;
+        const input = document.getElementById('firebase-config-input');
+        if (input) input.value = JSON.stringify(config, null, 2);
+        if (typeof firebase !== 'undefined' && config && config.databaseURL) {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(config);
+          }
+          fbDb = firebase.database();
+          useFirebase = true;
+        } else {
+          useFirebase = false;
+          fbDb = null;
+        }
+      } catch (e) {
+        useFirebase = false;
+        fbDb = null;
+      }
+      updateConnBadge();
+    }
+
+    function saveFirebaseConfig() {
+      const raw = document.getElementById('firebase-config-input').value.trim();
+      if (!raw) {
+        showToast('Lütfen Firebase JSON bilgisini yapıştırın.', 'warning');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.databaseURL) {
+          showToast('JSON içinde "databaseURL" alanı bulunamadı!', 'error');
+          return;
+        }
+        localStorage.setItem('acilquiz_firebase_config', JSON.stringify(parsed, null, 2));
+        if (typeof firebase !== 'undefined') {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(parsed);
+          } else {
+            firebase.app().delete().then(() => {
+              firebase.initializeApp(parsed);
+              fbDb = firebase.database();
+              useFirebase = true;
+              updateConnBadge();
+            });
+            showToast('Firebase bağlantısı güncellendi!', 'success');
+            return;
+          }
+          fbDb = firebase.database();
+          useFirebase = true;
+          updateConnBadge();
+          showToast('Firebase bağlantısı başarılı! Artık telefondan QR kodla bağlanabilirsiniz.', 'success');
+        } else {
+          showToast('Firebase SDK yüklenemedi. İnternet bağlantınızı kontrol edin.', 'error');
+        }
+      } catch (e) {
+        showToast('Geçersiz JSON formatı! Süslü parantezleri kontrol edin.', 'error');
+      }
+    }
+
+    function clearFirebaseConfig() {
+      localStorage.removeItem('acilquiz_firebase_config');
+      useFirebase = false;
+      fbDb = null;
+      const input = document.getElementById('firebase-config-input');
+      if (input) input.value = '';
+      updateConnBadge();
+      showToast('Yerel moda (BroadcastChannel) dönüldü.', 'info');
+    }
+
+    function saveRoomState(pin, state) {
+      try {
+        localStorage.setItem(`acilquiz_room_${pin}`, JSON.stringify(state));
+      } catch (e) {}
+      if (bc) {
+        bc.postMessage({ type: 'ROOM_UPDATE', pin, state });
+      }
+      if (useFirebase && fbDb) {
+        fbDb.ref(`games/${pin}`).set(state).catch(() => {});
+      }
+    }
+
+    function loadRoomState(pin, callback) {
+      if (useFirebase && fbDb) {
+        fbDb.ref(`games/${pin}`).once('value').then(snap => {
+          callback(snap.exists() ? snap.val() : null);
+        }).catch(() => {
+          const local = localStorage.getItem(`acilquiz_room_${pin}`);
+          callback(local ? JSON.parse(local) : null);
+        });
+      } else {
+        const local = localStorage.getItem(`acilquiz_room_${pin}`);
+        callback(local ? JSON.parse(local) : null);
+      }
+    }
+
+    function subscribeRoom(pin, callback) {
+      if (useFirebase && fbDb) {
+        const ref = fbDb.ref(`games/${pin}`);
+        const handler = (snap) => {
+          if (snap.exists()) callback(snap.val());
+        };
+        ref.on('value', handler);
+        return () => ref.off('value', handler);
+      } else {
+        const bcHandler = (ev) => {
+          if (ev.data && ev.data.type === 'ROOM_UPDATE' && ev.data.pin === pin) {
+            callback(ev.data.state);
+          }
+        };
+        const storageHandler = (ev) => {
+          if (ev.key === `acilquiz_room_${pin}` && ev.newValue) {
+            try { callback(JSON.parse(ev.newValue)); } catch (e) {}
+          }
+        };
+        if (bc) bc.addEventListener('message', bcHandler);
+        window.addEventListener('storage', storageHandler);
+        return () => {
+          if (bc) bc.removeEventListener('message', bcHandler);
+          window.removeEventListener('storage', storageHandler);
+        };
+      }
+    }
+
+    function openNewTabForTest() {
+      const url = location.href.split('?')[0];
+      window.open(url, '_blank');
+    }
+
+    function confirmBackHome() {
+      showConfirmModal('Ana Menüye Dön', 'Aktif lobiden veya oyundan çıkmak istediğinize emin misiniz?', () => {
+        clearInterval(hostTimerInterval);
+        if (hostUnsubscribe) hostUnsubscribe();
+        switchTab('home');
+      });
+    }
+
+    // Testleri ve soruları yükle (Çoklu Test Desteği)
+    function loadQuestions() {
+      try {
+        const savedQuizzes = localStorage.getItem('acilquiz_quizzes');
+        if (savedQuizzes) {
+          quizzes = JSON.parse(savedQuizzes);
+        } else {
+          const oldSaved = localStorage.getItem('acilquiz_questions');
+          const initialQuestions = oldSaved ? JSON.parse(oldSaved) : JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+          quizzes = [{
+            id: 'quiz_default',
+            title: 'Acil Tıp Örnek Seti (9 Soru Tipi)',
+            updatedAt: Date.now(),
+            questions: initialQuestions
+          }];
+          localStorage.setItem('acilquiz_quizzes', JSON.stringify(quizzes));
+        }
+        const savedActiveId = localStorage.getItem('acilquiz_active_quiz_id');
+        const activeQuiz = quizzes.find(q => q.id === savedActiveId) || quizzes[0];
+        if (activeQuiz) {
+          activeQuizId = activeQuiz.id;
+          questions = activeQuiz.questions || [];
+        } else {
+          questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        }
+      } catch (e) {
+        quizzes = [{ id: 'quiz_default', title: 'Acil Tıp Örnek Seti', updatedAt: Date.now(), questions: JSON.parse(JSON.stringify(DEFAULT_QUESTIONS)) }];
+        activeQuizId = 'quiz_default';
+        questions = quizzes[0].questions;
+      }
+      renderQuizzesList();
+      renderEditorList();
+    }
+
+    function saveQuestions() {
+      const qz = quizzes.find(q => q.id === activeQuizId);
+      if (qz) {
+        qz.questions = questions;
+        qz.updatedAt = Date.now();
+      }
+      localStorage.setItem('acilquiz_quizzes', JSON.stringify(quizzes));
+      localStorage.setItem('acilquiz_active_quiz_id', activeQuizId);
+      localStorage.setItem('acilquiz_questions', JSON.stringify(questions));
+      renderQuizzesList();
+      renderEditorList();
+    }
+
+    function renderQuizzesList() {
+      const container = document.getElementById('quizzes-list');
+      const activeNameEl = document.getElementById('editor-active-quiz-name');
+      const currentQuiz = quizzes.find(q => q.id === activeQuizId);
+      if (activeNameEl && currentQuiz) activeNameEl.textContent = currentQuiz.title;
+      if (!container) return;
+
+      container.innerHTML = quizzes.map(qz => {
+        const isActive = qz.id === activeQuizId;
+        const count = (qz.questions || []).length;
+        return `
+          <div class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4 border ${isActive ? 'border-amber-400/70 shadow-lg' : 'border-white/10'}">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${isActive ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-purple-200'}">
+                  ${isActive ? 'Aktif Test' : 'Kayıtlı'}
+                </span>
+                <span class="text-[11px] text-purple-200/70 font-bold">${count} Soru</span>
+              </div>
+              <h3 class="text-lg font-extrabold leading-snug text-white">${escapeHtml(qz.title)}</h3>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-3 border-t border-white/10">
+              <button onclick="selectQuizAndPlay('${escapeHtml(qz.id)}')" class="flex-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+                <i class="fa-solid fa-play mr-1"></i> Başlat
+              </button>
+              <button onclick="selectQuizAndEdit('${escapeHtml(qz.id)}')" class="px-3 py-2 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/50 text-indigo-100 text-xs font-bold">
+                <i class="fa-solid fa-pen mr-1"></i> Düzenle
+              </button>
+              <button onclick="deleteQuiz('${escapeHtml(qz.id)}')" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 text-xs font-bold" title="Testi Sil">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleCreateNewQuiz(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-quiz-title');
+      const title = input.value.trim();
+      if (!title) return;
+      const newQuiz = {
+        id: 'quiz_' + Date.now(),
+        title,
+        updatedAt: Date.now(),
+        questions: []
+      };
+      quizzes.unshift(newQuiz);
+      activeQuizId = newQuiz.id;
+      questions = newQuiz.questions;
+      input.value = '';
+      saveQuestions();
+      showToast(`"${title}" oluşturuldu! Şimdi soru ekleyebilirsiniz.`, 'success');
+      switchTab('editor');
+    }
+
+    function selectQuizAndEdit(id) {
+      const qz = quizzes.find(q => q.id === id);
+      if (!qz) return;
+      activeQuizId = qz.id;
+      questions = qz.questions || [];
+      saveQuestions();
+      switchTab('editor');
+    }
+
+    function selectQuizAndPlay(id) {
+      const qz = quizzes.find(q => q.id === id);
+      if (!qz) return;
+      activeQuizId = qz.id;
+      questions = qz.questions || [];
+      if (questions.length === 0) {
+        showToast('Bu testte henüz soru yok! Önce soru ekleyin.', 'warning');
+        switchTab('editor');
+        return;
+      }
+      saveQuestions();
+      openHostLobby();
+    }
+
+    function deleteQuiz(id) {
+      if (quizzes.length <= 1) {
+        showToast('En az 1 test kalmalıdır.', 'warning');
+        return;
+      }
+      showConfirmModal('Testi Sil', 'Bu test ve içindeki tüm sorular kalıcı olarak silinecek. Emin misiniz?', () => {
+        quizzes = quizzes.filter(q => q.id !== id);
+        if (activeQuizId === id) {
+          activeQuizId = quizzes[0].id;
+          questions = quizzes[0].questions || [];
+        }
+        saveQuestions();
+        showToast('Test silindi.', 'info');
+      });
+    }
+    function switchTab(tab) {
+      ['home', 'host', 'player', 'editor', 'quizzes', 'settings'].forEach(id => {
+        document.getElementById(`view-${id}`).classList.add('hidden');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      if (tab === 'editor') renderEditorList();
+      if (tab === 'quizzes') renderQuizzesList();
+    }
+
+    /* =========================================================================
+       6. HOST (SUNUCU) MANTIĞI
+       ========================================================================= */
+    function generatePin() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    function openHostLobby() {
+      switchTab('host');
+      if (hostUnsubscribe) hostUnsubscribe();
+      hostPin = generatePin();
+      hostState = {
+        pin: hostPin,
+        phase: 'lobby', // lobby | question | results | explanation | leaderboard | podium
+        currentIndex: 0,
+        questionStartTime: 0,
+        timeLeft: 0,
+        players: {}, // nickKey -> { nick, score, streak, history: {}, lastResult: {} }
+        answers: {}, // nickKey -> { value, timeMs, isCorrect, earnedPoints }
+        questions: questions
+      };
+      saveRoomState(hostPin, hostState);
+      listenToHostRoom();
+      renderHostPhase();
+
+      // Base URL alanını doldur
+      const defaultUrl = location.href.split('?')[0];
+      document.getElementById('host-base-url').value = defaultUrl;
+      updateHostQRCode();
+    }
+
+    function regenerateHostPin() {
+      openHostLobby();
+      showToast(`Yeni PIN oluşturuldu: ${hostPin}`, 'success');
+    }
+
+    function updateHostQRCode() {
+      const base = document.getElementById('host-base-url').value.trim() || location.href.split('?')[0];
+      const sep = base.includes('?') ? '&' : '?';
+      const joinUrl = `${base}${sep}pin=${hostPin}`;
+      document.getElementById('host-join-url-preview').textContent = joinUrl;
+      const container = document.getElementById('host-qrcode');
+      container.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        qrCodeInstance = new QRCode(container, {
+          text: joinUrl,
+          width: 190,
+          height: 190,
+          colorDark: '#130b2c',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }
+    }
+
+    function listenToHostRoom() {
+      hostUnsubscribe = subscribeRoom(hostPin, (state) => {
+        if (!state) return;
+        hostState = state;
+        hostState.players = hostState.players || {};
+        hostState.answers = hostState.answers || {};
+
+        updateHostLobbyUI();
+        updateHostAnswerCounter();
+
+        // Herkes yanıtladıysa otomatik süreyi bitir
+        if (hostState.phase === 'question') {
+          const playerCount = Object.keys(hostState.players).length;
+          const ansCount = Object.keys(hostState.answers).length;
+          if (playerCount > 0 && ansCount >= playerCount) {
+            setTimeout(() => {
+              if (hostState.phase === 'question') hostEndQuestionEarly();
+            }, 600);
+          }
+        }
+      });
+    }
+
+    function updateHostLobbyUI() {
+      document.getElementById('host-pin-mini').textContent = hostPin;
+      document.getElementById('host-pin-display').textContent = hostPin;
+      document.getElementById('host-total-questions').textContent = (hostState.questions || []).length;
+      const pKeys = Object.keys(hostState.players || {});
+      document.getElementById('host-player-count-mini').textContent = pKeys.length;
+      document.getElementById('host-lobby-count').textContent = pKeys.length;
+
+      const listEl = document.getElementById('host-lobby-players');
+      if (pKeys.length === 0) {
+        listEl.innerHTML = `<div class="w-full text-center py-12 text-purple-200/50 text-sm">
+          <i class="fa-solid fa-spinner fa-spin text-2xl mb-3 block"></i>
+          Katılımcıların QR kodu okutup nick girmesi bekleniyor...
+        </div>`;
+        return;
+      }
+
+      listEl.innerHTML = pKeys.map(k => {
+        const p = hostState.players[k];
+        return `<div class="group relative px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600/70 to-indigo-600/70 border border-white/20 font-extrabold text-sm flex items-center gap-2 animate-pop shadow-lg">
+          <i class="fa-solid fa-user text-amber-300 text-xs"></i>
+          <span>${escapeHtml(p.nick)}</span>
+          <button onclick="kickPlayer('${escapeHtml(k)}')" class="ml-1 text-rose-300 hover:text-white opacity-70 hover:opacity-100" title="Oyuncuyu Çıkar">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+        </div>`;
+      }).join('');
+    }
+
+    function kickPlayer(key) {
+      if (!hostState.players[key]) return;
+      const name = hostState.players[key].nick;
+      delete hostState.players[key];
+      saveRoomState(hostPin, hostState);
+      showToast(`${name} lobiden çıkarıldı.`, 'info');
+    }
+
+    function renderHostPhase() {
+      const phases = ['lobby', 'question', 'results', 'explanation', 'leaderboard', 'podium'];
+      phases.forEach(p => {
+        document.getElementById(`host-phase-${p}`).classList.add('hidden');
+      });
+      document.getElementById(`host-phase-${hostState.phase}`).classList.remove('hidden');
+
+      const badgeMap = {
+        lobby: 'Lobi Bekleniyor',
+        question: 'Aşama 1: Soru & Cevaplar',
+        results: 'Aşama 2: Sonuçlar',
+        explanation: 'Aşama 3: Detaylı Çözüm',
+        leaderboard: 'Aşama 4: Ara Sıralama',
+        podium: 'Oyun Sonu: Podyum'
+      };
+      document.getElementById('host-phase-badge').textContent = badgeMap[hostState.phase] || '';
+    }
+
+    function hostStartGame() {
+      if (!hostState.questions || hostState.questions.length === 0) {
+        showToast('En az 1 soru eklemelisiniz!', 'error');
+        return;
+      }
+      hostState.currentIndex = 0;
+      startHostQuestion();
+    }
+
+    function startHostQuestion() {
+      clearInterval(hostTimerInterval);
+      const q = hostState.questions[hostState.currentIndex];
+      hostState.phase = 'question';
+      hostState.answers = {};
+      hostState.questionStartTime = Date.now();
+      hostState.timeLeft = q.time || 20;
+      saveRoomState(hostPin, hostState);
+      renderHostPhase();
+
+      // Host Soru İçeriği
+      document.getElementById('host-q-number').textContent = `Soru ${hostState.currentIndex + 1} / ${hostState.questions.length}`;
+      document.getElementById('host-q-type-badge').textContent = getQuestionTypeLabel(q.type);
+      document.getElementById('host-q-points-badge').textContent = q.points === 0 ? 'Puansız (Anket/Bulut)' : `${q.points} Puan`;
+      document.getElementById('host-q-text').textContent = q.question;
+      document.getElementById('host-timer-circle').textContent = hostState.timeLeft;
+      updateHostAnswerCounter();
+
+      // Görsel / SVG Alanı
+      const mediaEl = document.getElementById('host-q-media');
+      if (q.media && q.media.url) {
+        mediaEl.innerHTML = renderMediaHTML(q.media, false);
+      } else if (q.type === 'pin') {
+        mediaEl.innerHTML = getSampleEkgSvg(false);
+      } else {
+        mediaEl.innerHTML = `<div class="text-center py-4">
+          <i class="fa-solid ${getQuestionTypeIcon(q.type)} text-5xl text-purple-300/70 mb-2"></i>
+          <p class="text-xs text-purple-200/70">Katılımcılar cep telefonlarından yanıt veriyor...</p>
+        </div>`;
+      }
+
+      // Host Şık Önizleme
+      const grid = document.getElementById('host-q-options-grid');
+      if (['quiz', 'multi', 'poll', 'tf', 'puzzle'].includes(q.type) && q.options) {
+        const colors = ['bg-[#e21b3c]', 'bg-[#1368ce]', 'bg-[#d89e00]', 'bg-[#26890c]'];
+        const icons = ['▲', '◆', '●', '■'];
+        grid.innerHTML = q.options.map((opt, idx) => `
+          <div class="${colors[idx % 4]} rounded-2xl p-4 sm:p-5 flex items-center gap-4 shadow-lg">
+            <span class="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center text-xl font-black shrink-0">${icons[idx % 4]}</span>
+            <span class="text-base sm:text-xl font-extrabold leading-tight">${escapeHtml(opt)}</span>
+          </div>
+        `).join('');
+      } else if (q.type === 'slider') {
+        grid.innerHTML = `<div class="sm:col-span-2 glass-panel rounded-2xl p-5 text-center text-purple-200 font-bold">
+          Tahmin Aralığı: <span class="text-amber-300">${q.min}</span> – <span class="text-amber-300">${q.max} ${q.unit || ''}</span>
+        </div>`;
+      } else {
+        grid.innerHTML = `<div class="sm:col-span-2 glass-panel rounded-2xl p-5 text-center text-purple-200 font-bold">
+          Katılımcılar klavyeden kendi yanıtlarını yazıyor...
+        </div>`;
+      }
+
+      // Geri Sayım Sayacı
+      hostTimerInterval = setInterval(() => {
+        hostState.timeLeft--;
+        document.getElementById('host-timer-circle').textContent = Math.max(0, hostState.timeLeft);
+        if (hostState.timeLeft <= 5 && hostState.timeLeft > 0) playSFX('tick');
+        if (hostState.timeLeft <= 0) {
+          hostEndQuestionEarly();
+        }
+      }, 1000);
+    }
+
+    function updateHostAnswerCounter() {
+      document.getElementById('host-answered-count').textContent = Object.keys(hostState.answers || {}).length;
+      document.getElementById('host-answered-total').textContent = Object.keys(hostState.players || {}).length;
+    }
+
+    function hostEndQuestionEarly() {
+      clearInterval(hostTimerInterval);
+      if (hostState.phase !== 'question') return;
+      playSFX('gong');
+      scoreCurrentQuestion();
+      hostState.phase = 'results';
+      saveRoomState(hostPin, hostState);
+      renderHostPhase();
+      renderHostResultsChart();
+    }
+
+    function scoreCurrentQuestion() {
+      const q = hostState.questions[hostState.currentIndex];
+      const maxTimeMs = (q.time || 20) * 1000;
+      const basePts = q.points || 0;
+
+      Object.keys(hostState.players).forEach(pKey => {
+        const player = hostState.players[pKey];
+        const ans = hostState.answers[pKey];
+        let isCorrect = false;
+        let earned = 0;
+
+        if (ans) {
+          if (q.type === 'quiz' || q.type === 'tf') {
+            isCorrect = Number(ans.value) === Number(q.correct);
+          } else if (q.type === 'multi' || q.type === 'puzzle') {
+            isCorrect = JSON.stringify(ans.value) === JSON.stringify(q.correct);
+          } else if (q.type === 'type') {
+            const norm = String(ans.value || '').trim().toLowerCase();
+            isCorrect = (q.acceptedAnswers || []).map(a => String(a).trim().toLowerCase()).includes(norm);
+          } else if (q.type === 'slider') {
+            const diff = Math.abs(Number(ans.value) - Number(q.target));
+            isCorrect = diff <= (q.tolerance || 10);
+          } else if (q.type === 'pin') {
+            const dx = ans.value.x - q.targetX;
+            const dy = ans.value.y - q.targetY;
+            isCorrect = Math.sqrt(dx * dx + dy * dy) <= (q.radius || 16);
+          } else if (q.type === 'poll' || q.type === 'wordcloud') {
+            isCorrect = true; // puansız
+          }
+
+          if (basePts > 0 && isCorrect) {
+            const elapsed = Math.min(maxTimeMs, Math.max(0, ans.timeMs || maxTimeMs));
+            const speedFactor = 1 - (elapsed / maxTimeMs) * 0.5;
+            player.streak = (player.streak || 0) + 1;
+            const streakBonus = Math.min(500, (player.streak - 1) * 100);
+            earned = Math.round(basePts * speedFactor) + streakBonus;
+            player.score = (player.score || 0) + earned;
+          } else if (basePts > 0) {
+            player.streak = 0;
+          }
+        } else if (basePts > 0) {
+          player.streak = 0;
+        }
+
+        player.history = player.history || {};
+        player.history[q.id] = { answer: ans ? ans.value : null, isCorrect, earned };
+        player.lastResult = { isCorrect, earned, basePts };
+      });
+    }
+
+    function renderHostResultsChart() {
+      const q = hostState.questions[hostState.currentIndex];
+      const container = document.getElementById('host-results-chart');
+      const answers = Object.values(hostState.answers || {});
+
+      if (q.type === 'wordcloud') {
+        const counts = {};
+        answers.forEach(a => {
+          const w = String(a.value || '').trim().toUpperCase();
+          if (w) counts[w] = (counts[w] || 0) + 1;
+        });
+        const entries = Object.entries(counts);
+        if (!entries.length) {
+          container.innerHTML = `<p class="text-center text-purple-200/60 py-8">Henüz kelime girilmedi.</p>`;
+          return;
+        }
+        container.innerHTML = `<div class="flex flex-wrap items-center justify-center gap-4 py-6">
+          ${entries.map(([word, c]) => {
+            const size = Math.min(3.2, 1.1 + c * 0.5);
+            return `<span style="font-size:${size}rem" class="font-black px-4 py-2 rounded-2xl bg-purple-600/40 border border-purple-300/30 text-amber-300">${escapeHtml(word)} <sup class="text-xs text-white/70">${c}</sup></span>`;
+          }).join('')}
+        </div>`;
+        return;
+      }
+
+      if (['quiz', 'tf', 'multi', 'poll'].includes(q.type) && q.options) {
+        const counts = new Array(q.options.length).fill(0);
+        answers.forEach(a => {
+          if (Array.isArray(a.value)) a.value.forEach(i => { if (counts[i] !== undefined) counts[i]++; });
+          else if (counts[a.value] !== undefined) counts[a.value]++;
+        });
+        const total = Math.max(1, answers.length);
+        const colors = ['bg-[#e21b3c]', 'bg-[#1368ce]', 'bg-[#d89e00]', 'bg-[#26890c]'];
+
+        container.innerHTML = q.options.map((opt, idx) => {
+          const pct = Math.round((counts[idx] / total) * 100);
+          const isRight = q.type !== 'poll' && (Array.isArray(q.correct) ? q.correct.includes(idx) : Number(q.correct) === idx);
+          return `<div class="space-y-1">
+            <div class="flex justify-between text-sm font-bold">
+              <span class="flex items-center gap-2">
+                ${isRight ? '<i class="fa-solid fa-circle-check text-emerald-400"></i>' : ''}
+                ${escapeHtml(opt)}
+              </span>
+              <span>${counts[idx]} kişi (%${pct})</span>
+            </div>
+            <div class="w-full h-9 rounded-xl bg-black/40 overflow-hidden border border-white/10">
+              <div class="${colors[idx % 4]} h-full rounded-xl bar-grow flex items-center justify-end pr-3 text-xs font-black" style="width:${Math.max(4, pct)}%">
+                ${pct > 8 ? pct + '%' : ''}
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+        return;
+      }
+
+      // Diğer tipler için doğru/yanlış özeti
+      const rightCount = Object.values(hostState.players).filter(p => p.lastResult && p.lastResult.isCorrect).length;
+      const totalPlayers = Object.keys(hostState.players).length;
+      container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-center py-4">
+        <div class="p-6 rounded-2xl bg-emerald-500/20 border border-emerald-400/40">
+          <div class="text-5xl font-black text-emerald-400">${rightCount}</div>
+          <div class="text-sm font-bold text-emerald-200 mt-1">Doğru Yanıt</div>
+        </div>
+        <div class="p-6 rounded-2xl bg-rose-500/20 border border-rose-400/40">
+          <div class="text-5xl font-black text-rose-400">${Math.max(0, totalPlayers - rightCount)}</div>
+          <div class="text-sm font-bold text-rose-200 mt-1">Yanlış / Boş</div>
+        </div>
+      </div>`;
+    }
+
+    function hostShowExplanation() {
+      const q = hostState.questions[hostState.currentIndex];
+      hostState.phase = 'explanation';
+      saveRoomState(hostPin, hostState);
+      renderHostPhase();
+
+      document.getElementById('host-exp-correct-answer').textContent = getCorrectAnswerText(q);
+      document.getElementById('host-exp-text').textContent = q.explanation || 'Açıklama eklenmemiş.';
+    }
+
+    function hostShowLeaderboard() {
+      hostState.phase = 'leaderboard';
+      saveRoomState(hostPin, hostState);
+      renderHostPhase();
+
+      const sorted = getSortedPlayers().slice(0, 5);
+      const isLast = hostState.currentIndex >= hostState.questions.length - 1;
+      document.getElementById('host-next-btn-label').textContent = isLast ? 'Final Podyumunu Göster' : 'Sonraki Soru';
+
+      document.getElementById('host-leaderboard-list').innerHTML = sorted.map((p, idx) => `
+        <div class="flex items-center justify-between px-5 py-4 rounded-2xl ${idx === 0 ? 'bg-gradient-to-r from-amber-500/40 to-orange-500/30 border border-amber-400/60' : 'bg-white/10 border border-white/10'} animate-pop">
+          <div class="flex items-center gap-4">
+            <span class="w-10 h-10 rounded-xl bg-black/40 flex items-center justify-center font-black text-lg ${idx === 0 ? 'text-amber-300' : 'text-white'}">#${idx + 1}</span>
+            <div>
+              <div class="font-extrabold text-lg leading-none">${escapeHtml(p.nick)}</div>
+              <div class="text-xs text-emerald-300 font-bold mt-1">Seri: ${p.streak || 0} 🔥</div>
+            </div>
+          </div>
+          <div class="text-2xl font-black text-amber-300">${p.score || 0} <span class="text-xs text-white/70">p</span></div>
+        </div>
+      `).join('') || `<p class="text-center text-purple-200/60 py-6">Henüz puan alan oyuncu yok.</p>`;
+    }
+
+    function hostNextQuestion() {
+      if (hostState.currentIndex >= hostState.questions.length - 1) {
+        hostState.phase = 'podium';
+        saveRoomState(hostPin, hostState);
+        renderHostPhase();
+        playSFX('correct');
+        const top = getSortedPlayers();
+        [0, 1, 2].forEach(i => {
+          document.getElementById(`podium-name-${i + 1}`).textContent = top[i] ? top[i].nick : '-';
+          document.getElementById(`podium-score-${i + 1}`).textContent = top[i] ? `${top[i].score} puan` : '0 p';
+        });
+      } else {
+        hostState.currentIndex++;
+        startHostQuestion();
+      }
+    }
+
+    function getSortedPlayers() {
+      return Object.values(hostState.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+    }
+
+    /* =========================================================================
+       7. KATILIMCI (TELEFON) MANTIĞI & OTURUM KURTARMA (RECONNECT)
+       ========================================================================= */
+    function normalizeNickKey(nick) {
+      return String(nick || '').trim().toLowerCase().replace(/[^a-z0-9ğüşöçı]/g, '_');
+    }
+
+    function handlePlayerJoin(e) {
+      e.preventDefault();
+      const pin = document.getElementById('player-input-pin').value.trim();
+      const nick = document.getElementById('player-input-nick').value.trim();
+      if (pin.length !== 6 || !nick) {
+        showToast('Lütfen 6 haneli PIN ve geçerli bir nick girin.', 'error');
+        return;
+      }
+
+      loadRoomState(pin, (state) => {
+        if (!state) {
+          showToast('Bu PIN koduna ait aktif bir oyun bulunamadı!', 'error');
+          return;
+        }
+        const pKey = normalizeNickKey(nick);
+        state.players = state.players || {};
+
+        // Oturum Kurtarma (Reconnect)
+        if (state.players[pKey]) {
+          showToast(`Tekrar hoş geldin ${state.players[pKey].nick}! Kaldığın yerden devam ediyorsun.`, 'success');
+        } else {
+          state.players[pKey] = { nick, score: 0, streak: 0, history: {}, lastResult: null };
+          saveRoomState(pin, state);
+          showToast(`Oyuna katıldın: ${nick}`, 'success');
+        }
+
+        playerSession = { pin, nick: state.players[pKey].nick, key: pKey };
+        localStorage.setItem('acilquiz_last_session', JSON.stringify(playerSession));
+
+        document.getElementById('player-join-card').classList.add('hidden');
+        document.getElementById('player-game-container').classList.remove('hidden');
+        document.getElementById('player-header-nick').textContent = playerSession.nick;
+        document.getElementById('player-header-pin').textContent = pin;
+        document.getElementById('player-avatar-letter').textContent = playerSession.nick.charAt(0).toUpperCase();
+
+        startPlayerListener();
+      });
+    }
+
+    function playerLeaveSession() {
+      localStorage.removeItem('acilquiz_last_session');
+      if (playerUnsubscribe) playerUnsubscribe();
+      clearInterval(playerLocalTimer);
+      playerSession = null;
+      document.getElementById('player-game-container').classList.add('hidden');
+      document.getElementById('player-join-card').classList.remove('hidden');
+    }
+
+    function startPlayerListener() {
+      if (playerUnsubscribe) playerUnsubscribe();
+      lastRenderedQuestionKey = null;
+
+      playerUnsubscribe = subscribeRoom(playerSession.pin, (state) => {
+        if (!state) return;
+        const me = (state.players || {})[playerSession.key];
+        if (!me) {
+          showToast('Sunucu sizi lobiden çıkardı.', 'warning');
+          playerLeaveSession();
+          return;
+        }
+
+        // Skor ve seri başlığı
+        document.getElementById('player-header-score').textContent = `${me.score || 0} Puan`;
+        document.getElementById('player-header-streak').textContent = `Seri: ${me.streak || 0} 🔥`;
+
+        // Tüm katılımcı fazlarını gizle
+        ['lobby', 'question', 'results', 'explanation', 'leaderboard', 'podium'].forEach(p => {
+          document.getElementById(`player-phase-${p}`).classList.add('hidden');
+        });
+        document.getElementById(`player-phase-${state.phase}`).classList.remove('hidden');
+
+        const q = (state.questions || [])[state.currentIndex];
+        const sorted = Object.entries(state.players || {}).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+        const myRank = sorted.findIndex(item => item[0] === playerSession.key) + 1;
+
+        if (state.phase === 'question' && q) {
+          const qKey = `${state.currentIndex}_${state.questionStartTime}`;
+          const alreadyAnswered = (state.answers || {})[playerSession.key] !== undefined;
+
+          if (alreadyAnswered) {
+            document.getElementById('player-input-area').classList.add('hidden');
+            document.getElementById('player-answered-wait').classList.remove('hidden');
+          } else if (lastRenderedQuestionKey !== qKey) {
+            lastRenderedQuestionKey = qKey;
+            document.getElementById('player-answered-wait').classList.add('hidden');
+            document.getElementById('player-input-area').classList.remove('hidden');
+            renderPlayerQuestionUI(q, state.timeLeft || q.time || 20);
+          }
+        }
+
+        if (state.phase === 'results' && me.lastResult) {
+          const res = me.lastResult;
+          const iconEl = document.getElementById('player-result-icon');
+          if (res.basePts === 0) {
+            iconEl.className = 'w-24 h-24 rounded-full mx-auto mb-4 flex items-center justify-center text-5xl bg-indigo-500 shadow-2xl';
+            iconEl.innerHTML = '<i class="fa-solid fa-check"></i>';
+            document.getElementById('player-result-title').textContent = 'Teşekkürler!';
+            document.getElementById('player-result-points').textContent = 'Puansız Anket / Bulut';
+          } else if (res.isCorrect) {
+            iconEl.className = 'w-24 h-24 rounded-full mx-auto mb-4 flex items-center justify-center text-5xl bg-emerald-500 shadow-2xl';
+            iconEl.innerHTML = '<i class="fa-solid fa-check"></i>';
+            document.getElementById('player-result-title').textContent = 'Doğru!';
+            document.getElementById('player-result-points').textContent = `+${res.earned} Puan`;
+            playSFX('correct');
+          } else {
+            iconEl.className = 'w-24 h-24 rounded-full mx-auto mb-4 flex items-center justify-center text-5xl bg-rose-500 shadow-2xl';
+            iconEl.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            document.getElementById('player-result-title').textContent = 'Yanlış!';
+            document.getElementById('player-result-points').textContent = '+0 Puan';
+            playSFX('wrong');
+          }
+          document.getElementById('player-result-rank').textContent = `Şu an #${myRank}. sıradasın`;
+        }
+
+        if (state.phase === 'explanation' && q) {
+          document.getElementById('player-exp-correct').textContent = getCorrectAnswerText(q);
+          document.getElementById('player-exp-text').textContent = q.explanation || '';
+        }
+
+        if (state.phase === 'leaderboard') {
+          document.getElementById('player-lb-rank').textContent = `#${myRank}`;
+        }
+
+        if (state.phase === 'podium') {
+          document.getElementById('player-final-rank').textContent = `#${myRank}`;
+          document.getElementById('player-final-score').textContent = `${me.score || 0} Puan`;
+        }
+      });
+    }
+
+    function submitPlayerAnswer(value) {
+      if (!playerSession) return;
+      loadRoomState(playerSession.pin, (state) => {
+        if (!state || state.phase !== 'question') return;
+        state.answers = state.answers || {};
+        const elapsed = Date.now() - (state.questionStartTime || Date.now());
+        state.answers[playerSession.key] = { value, timeMs: elapsed };
+        saveRoomState(playerSession.pin, state);
+        document.getElementById('player-input-area').classList.add('hidden');
+        document.getElementById('player-answered-wait').classList.remove('hidden');
+        playTone(660, 0.1, 'triangle', 0.12);
+      });
+    }
+
+    function renderPlayerQuestionUI(q, startSecs) {
+      document.getElementById('player-q-badge').textContent = getQuestionTypeLabel(q.type);
+      document.getElementById('player-q-text').textContent = q.question;
+      clearInterval(playerLocalTimer);
+      let secs = startSecs;
+      document.getElementById('player-q-timer').textContent = `${secs}s`;
+      playerLocalTimer = setInterval(() => {
+        secs--;
+        if (secs >= 0) document.getElementById('player-q-timer').textContent = `${secs}s`;
+        else clearInterval(playerLocalTimer);
+      }, 1000);
+
+      const area = document.getElementById('player-input-area');
+      const colors = ['bg-[#e21b3c]', 'bg-[#1368ce]', 'bg-[#d89e00]', 'bg-[#26890c]'];
+      const icons = ['▲', '◆', '●', '■'];
+
+      if (q.type === 'quiz' || q.type === 'tf' || q.type === 'poll') {
+        area.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${q.options.map((opt, idx) => `
+            <button onclick="submitPlayerAnswer(${idx})" class="kahoot-btn ${colors[idx % 4]} rounded-2xl p-5 text-left font-black text-base flex items-center gap-3 min-h-[76px]">
+              <span class="w-9 h-9 rounded-xl bg-black/25 flex items-center justify-center text-lg shrink-0">${icons[idx % 4]}</span>
+              <span>${escapeHtml(opt)}</span>
+            </button>
+          `).join('')}
+        </div>`;
+      } else if (q.type === 'multi') {
+        window._multiSelected = new Set();
+        area.innerHTML = `<div class="space-y-3">
+          <p class="text-xs text-purple-200/80 text-center">Birden fazla şık seçip Gönder'e dokunun</p>
+          <div class="grid grid-cols-1 gap-2.5">
+            ${q.options.map((opt, idx) => `
+              <button id="multi-btn-${idx}" onclick="toggleMultiSelect(${idx})" class="${colors[idx % 4]} opacity-85 border-4 border-transparent rounded-2xl p-4 text-left font-bold text-sm flex items-center justify-between">
+                <span>${icons[idx % 4]} ${escapeHtml(opt)}</span>
+                <i id="multi-chk-${idx}" class="fa-regular fa-square text-xl"></i>
+              </button>
+            `).join('')}
+          </div>
+          <button onclick="submitPlayerAnswer(Array.from(window._multiSelected).sort((a,b)=>a-b))" class="kahoot-btn w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-black text-base">
+            Seçimleri Gönder
+          </button>
+        </div>`;
+      } else if (q.type === 'puzzle') {
+        window._puzzleOrder = q.options.map((_, i) => i);
+        renderPuzzleUI(q);
+      } else if (q.type === 'type' || q.type === 'wordcloud') {
+        area.innerHTML = `<div class="glass-panel rounded-2xl p-5 space-y-3">
+          <input id="player-type-input" type="text" placeholder="${q.type === 'wordcloud' ? 'Tek bir kelime yazın...' : 'Yanıtınızı yazın...'}" class="w-full bg-black/40 border-2 border-white/20 focus:border-emerald-400 rounded-xl px-4 py-3 text-lg font-bold text-center outline-none" />
+          <button onclick="submitPlayerAnswer(document.getElementById('player-type-input').value)" class="kahoot-btn w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-black text-base">
+            Gönder
+          </button>
+        </div>`;
+      } else if (q.type === 'slider') {
+        const mid = Math.round((q.min + q.max) / 2);
+        area.innerHTML = `<div class="glass-panel rounded-2xl p-6 text-center space-y-4">
+          <div id="slider-val-display" class="text-5xl font-black text-amber-300">${mid} <span class="text-lg text-white/70">${q.unit || ''}</span></div>
+          <input id="player-slider-input" type="range" min="${q.min}" max="${q.max}" value="${mid}" oninput="document.getElementById('slider-val-display').innerHTML=this.value+' <span class=\\'text-lg text-white/70\\'>${q.unit || ''}</span>'" class="w-full quiz-slider" />
+          <button onclick="submitPlayerAnswer(Number(document.getElementById('player-slider-input').value))" class="kahoot-btn w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-black text-base">
+            Tahmini Gönder
+          </button>
+        </div>`;
+      } else if (q.type === 'pin') {
+        const pinMedia = (q.media && q.media.type === 'image' && q.media.url)
+          ? `<img src="${escapeHtml(q.media.url)}" class="w-full h-auto block select-none pointer-events-none" alt="İşaretlenecek görsel" />`
+          : getSampleEkgSvg(true);
+        area.innerHTML = `<div class="glass-panel rounded-2xl p-4 space-y-3 text-center">
+          <p class="text-xs text-purple-200">Görsel üzerindeki doğru noktaya dokunun:</p>
+          <div id="player-pin-box" class="relative cursor-crosshair rounded-xl overflow-hidden bg-slate-950 border border-white/20" onclick="handlePlayerPinClick(event)">
+            ${pinMedia}
+            <div id="player-pin-marker" class="hidden absolute w-6 h-6 -ml-3 -mt-3 rounded-full bg-rose-500 border-4 border-white shadow-xl pointer-events-none"></div>
+          </div>
+          <button onclick="if(window._pinCoords) submitPlayerAnswer(window._pinCoords); else showToast('Önce görselde bir noktaya dokunun!','warning');" class="kahoot-btn w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-black text-base">
+            İşareti Gönder
+          </button>
+        </div>`;
+        window._pinCoords = null;
+      }
+    }
+
+    function toggleMultiSelect(idx) {
+      const btn = document.getElementById(`multi-btn-${idx}`);
+      const chk = document.getElementById(`multi-chk-${idx}`);
+      if (window._multiSelected.has(idx)) {
+        window._multiSelected.delete(idx);
+        btn.classList.remove('border-white', 'opacity-100');
+        btn.classList.add('border-transparent', 'opacity-85');
+        chk.className = 'fa-regular fa-square text-xl';
+      } else {
+        window._multiSelected.add(idx);
+        btn.classList.add('border-white', 'opacity-100');
+        btn.classList.remove('border-transparent', 'opacity-85');
+        chk.className = 'fa-solid fa-square-check text-xl';
+      }
+    }
+
+    function renderPuzzleUI(q) {
+      const area = document.getElementById('player-input-area');
+      const order = window._puzzleOrder;
+      area.innerHTML = `<div class="space-y-2.5">
+        <p class="text-xs text-purple-200/80 text-center">Ok tuşlarıyla adımları doğru sıraya dizin:</p>
+        ${order.map((optIdx, pos) => `
+          <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-2 border border-white/15">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-lg bg-purple-600 font-black flex items-center justify-center text-sm">${pos + 1}</span>
+              <span class="text-sm font-bold">${escapeHtml(q.options[optIdx])}</span>
+            </div>
+            <div class="flex flex-col gap-1 shrink-0">
+              <button onclick="movePuzzle(${pos}, -1)" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-xs"><i class="fa-solid fa-chevron-up"></i></button>
+              <button onclick="movePuzzle(${pos}, 1)" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-xs"><i class="fa-solid fa-chevron-down"></i></button>
+            </div>
+          </div>
+        `).join('')}
+        <button onclick="submitPlayerAnswer(window._puzzleOrder)" class="kahoot-btn w-full py-3.5 rounded-2xl bg-emerald-500 text-white font-black text-base mt-2">
+          Sıralamayı Gönder
+        </button>
+      </div>`;
+    }
+
+    function movePuzzle(pos, dir) {
+      const newPos = pos + dir;
+      if (newPos < 0 || newPos >= window._puzzleOrder.length) return;
+      const tmp = window._puzzleOrder[pos];
+      window._puzzleOrder[pos] = window._puzzleOrder[newPos];
+      window._puzzleOrder[newPos] = tmp;
+      const q = (questions || DEFAULT_QUESTIONS).find(x => x.type === 'puzzle');
+      if (q) renderPuzzleUI(q);
+    }
+
+    function handlePlayerPinClick(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+      window._pinCoords = { x: xPct, y: yPct };
+      const m = document.getElementById('player-pin-marker');
+      m.style.left = `${xPct}%`;
+      m.style.top = `${yPct}%`;
+      m.classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       8. SORU EDİTÖRÜ, MEDYA, CANLI ÖN İZLEME & CSV / JSON İŞLEMLERİ
+       ========================================================================= */
+    let editorMediaDataUrl = '';
+    let editingQuestionIndex = -1;
+    let currentPreviewTab = 'host';
+
+    function openImageLightbox(src) {
+      document.getElementById('lightbox-img').src = src;
+      const lb = document.getElementById('image-lightbox');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function closeImageLightbox() {
+      const lb = document.getElementById('image-lightbox');
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+    }
+
+    function getYoutubeEmbedUrl(url) {
+      const m = String(url || '').match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+      return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+    }
+
+    function renderMediaHTML(media, compact = false) {
+      if (!media || !media.url || media.type === 'none') return '';
+      if (media.type === 'image') {
+        return `<img src="${media.url}" alt="Soru görseli" onclick="openImageLightbox(this.src)" class="${compact ? 'max-h-36' : 'max-h-64'} w-auto mx-auto rounded-xl object-contain cursor-zoom-in border border-white/15 shadow-lg" title="Büyütmek için tıklayın" />`;
+      }
+      if (media.type === 'video') {
+        const yt = getYoutubeEmbedUrl(media.url);
+        if (yt) {
+          return `<div class="w-full ${compact ? 'h-36' : 'h-60'} rounded-xl overflow-hidden border border-white/15"><iframe src="${yt}" class="w-full h-full" allowfullscreen></iframe></div>`;
+        }
+        return `<video src="${media.url}" controls class="${compact ? 'max-h-36' : 'max-h-60'} w-full rounded-xl bg-black border border-white/15"></video>`;
+      }
+      if (media.type === 'audio') {
+        return `<div class="w-full max-w-md mx-auto p-3 rounded-xl bg-purple-900/40 border border-purple-400/30 flex flex-col items-center gap-2">
+          <span class="text-xs font-bold text-purple-200"><i class="fa-solid fa-headphones mr-1"></i> Ses Dosyasını Dinle</span>
+          <audio src="${media.url}" controls class="w-full"></audio>
+        </div>`;
+      }
+      return '';
+    }
+
+    function handleEditorMediaFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('ed-media-status');
+      const reader = new FileReader();
+      reader.onload = () => {
+        editorMediaDataUrl = reader.result;
+        document.getElementById('ed-media-url').value = '';
+        if (file.type.startsWith('image/')) document.getElementById('ed-media-type').value = 'image';
+        else if (file.type.startsWith('video/')) document.getElementById('ed-media-type').value = 'video';
+        else if (file.type.startsWith('audio/')) document.getElementById('ed-media-type').value = 'audio';
+        statusEl.textContent = `Yüklendi: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+        updateLivePreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearEditorMedia() {
+      editorMediaDataUrl = '';
+      document.getElementById('ed-media-type').value = 'none';
+      document.getElementById('ed-media-url').value = '';
+      document.getElementById('ed-media-file').value = '';
+      document.getElementById('ed-media-status').textContent = 'Dosya seçilmedi.';
+      updateLivePreview();
+    }
+
+    function buildQuestionFromEditorForm() {
+      const type = document.getElementById('ed-type').value;
+      const question = document.getElementById('ed-question').value.trim() || 'Örnek soru metni buraya gelecek...';
+      const time = Number(document.getElementById('ed-time').value) || 20;
+      const points = (type === 'poll' || type === 'wordcloud') ? 0 : (Number(document.getElementById('ed-points').value) || 1000);
+      const explanation = document.getElementById('ed-explanation').value.trim();
+      const correctRaw = document.getElementById('ed-correct').value.trim();
+      const mediaType = document.getElementById('ed-media-type').value;
+      const mediaUrl = editorMediaDataUrl || document.getElementById('ed-media-url').value.trim();
+
+      const q = {
+        id: editingQuestionIndex >= 0 ? questions[editingQuestionIndex].id : 'q_' + Date.now(),
+        type, question, time, points, explanation,
+        media: (mediaType !== 'none' && mediaUrl) ? { type: mediaType, url: mediaUrl } : null
+      };
+
+      if (type === 'tf') {
+        q.options = ['Doğru', 'Yanlış'];
+        q.correct = (correctRaw.toLowerCase() === 'yanlış' || correctRaw === '2') ? 1 : 0;
+      } else if (type === 'type') {
+        q.acceptedAnswers = correctRaw ? correctRaw.split(',').map(s => s.trim()).filter(Boolean) : ['örnek'];
+      } else if (type === 'slider') {
+        q.min = Number(document.getElementById('ed-slider-min').value) || 0;
+        q.max = Number(document.getElementById('ed-slider-max').value) || 100;
+        q.target = Number(document.getElementById('ed-slider-target').value) || 50;
+        q.tolerance = Number(document.getElementById('ed-slider-tol').value) || 10;
+        q.unit = document.getElementById('ed-slider-unit').value.trim();
+      } else if (type === 'pin') {
+        q.targetX = 50; q.targetY = 22; q.radius = 16;
+      } else if (type === 'wordcloud') {
+        q.correct = null;
+      } else {
+        q.options = [
+          document.getElementById('ed-opt-0').value || 'Seçenek 1',
+          document.getElementById('ed-opt-1').value || 'Seçenek 2',
+          document.getElementById('ed-opt-2').value || 'Seçenek 3',
+          document.getElementById('ed-opt-3').value || 'Seçenek 4'
+        ];
+        if (type === 'multi' || type === 'puzzle') {
+          const parsed = correctRaw.split(',').map(n => Math.max(0, Math.min(3, (Number(n.trim()) || 1) - 1)));
+          q.correct = parsed.length ? parsed : (type === 'puzzle' ? [0, 1, 2, 3] : [0]);
+        } else if (type === 'poll') {
+          q.correct = null;
+        } else {
+          q.correct = Math.max(0, Math.min(3, (Number(correctRaw) || 1) - 1));
+        }
+      }
+      return q;
+    }
+
+    function setPreviewTab(tab) {
+      currentPreviewTab = tab;
+      ['host', 'player', 'solution'].forEach(t => {
+        const btn = document.getElementById(`prev-tab-${t}`);
+        btn.className = t === tab
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 text-white'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-purple-200/80 hover:text-white';
+      });
+      updateLivePreview();
+    }
+
+    function updateLivePreview() {
+      const box = document.getElementById('editor-live-preview');
+      if (!box) return;
+      const q = buildQuestionFromEditorForm();
+      const mediaHtml = q.media ? renderMediaHTML(q.media, true) : (q.type === 'pin' ? getSampleEkgSvg(true) : '');
+      const colors = ['bg-[#e21b3c]', 'bg-[#1368ce]', 'bg-[#d89e00]', 'bg-[#26890c]'];
+      const icons = ['▲', '◆', '●', '■'];
+
+      if (currentPreviewTab === 'solution') {
+        box.innerHTML = `<div class="space-y-3 my-auto">
+          <div class="text-xs font-black uppercase text-emerald-300"><i class="fa-solid fa-microscope mr-1"></i> Çözüm İnceleme Ekranı</div>
+          <div class="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40">
+            <span class="text-[10px] uppercase text-emerald-200 font-bold block">Doğru Cevap</span>
+            <p class="font-black text-white text-sm">${escapeHtml(getCorrectAnswerText(q))}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-black/40 border border-white/10 text-xs text-purple-100 leading-relaxed">
+            ${escapeHtml(q.explanation || 'Açıklama girildiğinde burada görünecek...')}
+          </div>
+        </div>`;
+        return;
+      }
+
+      if (currentPreviewTab === 'player') {
+        let inputMock = '';
+        if (['quiz', 'tf', 'poll', 'multi'].includes(q.type) && q.options) {
+          inputMock = `<div class="grid grid-cols-2 gap-2">${q.options.map((o, i) => `<div class="${colors[i%4]} rounded-xl p-2.5 text-[11px] font-bold flex items-center gap-1.5"><span>${icons[i%4]}</span><span class="truncate">${escapeHtml(o)}</span></div>`).join('')}</div>`;
+        } else if (q.type === 'puzzle' && q.options) {
+          inputMock = `<div class="space-y-1.5">${q.options.map((o, i) => `<div class="bg-white/10 rounded-lg px-2.5 py-1.5 text-[11px] font-bold flex justify-between"><span>${i+1}. ${escapeHtml(o)}</span><span class="text-purple-300">↕</span></div>`).join('')}</div>`;
+        } else if (q.type === 'slider') {
+          inputMock = `<div class="p-3 rounded-xl bg-black/40 text-center"><div class="text-xl font-black text-amber-300">${q.target} ${q.unit||''}</div><input type="range" min="${q.min}" max="${q.max}" value="${q.target}" class="w-full quiz-slider mt-2" /></div>`;
+        } else if (q.type === 'pin') {
+          inputMock = `<div class="rounded-xl overflow-hidden border border-white/15">${mediaHtml}</div><p class="text-[10px] text-center text-purple-200/70">Dokunarak işaretle</p>`;
+        } else {
+          inputMock = `<div class="p-2.5 rounded-xl bg-black/40 border border-white/20 text-center text-xs text-purple-200/70">Klavyeden yanıt yazma alanı...</div>`;
+        }
+        box.innerHTML = `<div class="mx-auto w-full max-w-[260px] rounded-[28px] border-4 border-slate-700 bg-[#130b2c] p-3 space-y-3 shadow-2xl">
+          <div class="flex justify-between items-center text-[10px] font-bold">
+            <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">${getQuestionTypeLabel(q.type)}</span>
+            <span class="text-amber-300">${q.time}s</span>
+          </div>
+          <p class="text-xs font-extrabold leading-snug">${escapeHtml(q.question)}</p>
+          ${q.type !== 'pin' ? mediaHtml : ''}
+          ${inputMock}
+        </div>`;
+        return;
+      }
+
+      // Host ön izleme
+      let optsHtml = '';
+      if (['quiz', 'tf', 'poll', 'multi', 'puzzle'].includes(q.type) && q.options) {
+        optsHtml = `<div class="grid grid-cols-2 gap-2">${q.options.map((o, i) => `<div class="${colors[i%4]} rounded-xl p-2.5 text-xs font-extrabold flex items-center gap-2"><span>${icons[i%4]}</span><span class="truncate">${escapeHtml(o)}</span></div>`).join('')}</div>`;
+      } else {
+        optsHtml = `<div class="p-2.5 rounded-xl bg-black/40 text-center text-xs font-bold text-purple-200">${getQuestionTypeLabel(q.type)} — Katılımcılar telefonlarından yanıtlayacak</div>`;
+      }
+      box.innerHTML = `<div class="space-y-3">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 uppercase">${getQuestionTypeLabel(q.type)}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-purple-600/50">${q.time}s • ${q.points} p</span>
+        </div>
+        <h4 class="text-sm sm:text-base font-black text-center leading-snug">${escapeHtml(q.question)}</h4>
+        ${mediaHtml ? `<div class="my-1">${mediaHtml}</div>` : ''}
+        ${optsHtml}
+      </div>`;
+    }
+
+    function renderEditorList() {
+      document.getElementById('editor-count').textContent = questions.length;
+      const list = document.getElementById('editor-question-list');
+      list.innerHTML = questions.map((q, idx) => `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="px-2 py-0.5 rounded bg-purple-600 text-[10px] font-black">#${idx + 1}</span>
+              <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black uppercase">${getQuestionTypeLabel(q.type)}</span>
+              <span class="text-[11px] text-purple-200/60">${q.time || 20}s</span>
+              ${q.media ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold"><i class="fa-solid fa-paperclip mr-1"></i>${q.media.type}</span>` : ''}
+            </div>
+            <p class="font-bold text-sm">${escapeHtml(q.question)}</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="editQuestion(${idx})" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-200 text-xs font-bold">
+              <i class="fa-solid fa-pen mr-1"></i> Düzenle
+            </button>
+            <button onclick="deleteQuestion(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 text-xs font-bold">
+              <i class="fa-solid fa-trash mr-1"></i> Sil
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function editQuestion(idx) {
+      const q = questions[idx];
+      if (!q) return;
+      editingQuestionIndex = idx;
+      document.getElementById('editor-form-title').textContent = `Soru #${idx + 1} Düzenleniyor`;
+      document.getElementById('ed-submit-btn').textContent = 'Değişiklikleri Kaydet';
+      document.getElementById('ed-cancel-edit-btn').classList.remove('hidden');
+
+      document.getElementById('ed-question').value = q.question || '';
+      document.getElementById('ed-type').value = q.type || 'quiz';
+      document.getElementById('ed-time').value = q.time || 20;
+      document.getElementById('ed-points').value = q.points ?? 1000;
+      document.getElementById('ed-explanation').value = q.explanation || '';
+
+      toggleEditorTypeFields();
+      if (q.options) {
+        q.options.forEach((opt, i) => {
+          const el = document.getElementById(`ed-opt-${i}`);
+          if (el) el.value = opt;
+        });
+      }
+      if (q.type === 'type') {
+        document.getElementById('ed-correct').value = (q.acceptedAnswers || []).join(', ');
+      } else if (Array.isArray(q.correct)) {
+        document.getElementById('ed-correct').value = q.correct.map(i => i + 1).join(',');
+      } else if (q.correct !== null && q.correct !== undefined) {
+        document.getElementById('ed-correct').value = q.correct + 1;
+      } else {
+        document.getElementById('ed-correct').value = '';
+      }
+      if (q.type === 'slider') {
+        document.getElementById('ed-slider-min').value = q.min ?? 0;
+        document.getElementById('ed-slider-max').value = q.max ?? 100;
+        document.getElementById('ed-slider-target').value = q.target ?? 50;
+        document.getElementById('ed-slider-tol').value = q.tolerance ?? 10;
+        document.getElementById('ed-slider-unit').value = q.unit || '';
+      }
+      if (q.media && q.media.url) {
+        document.getElementById('ed-media-type').value = q.media.type;
+        if (q.media.url.startsWith('data:')) {
+          editorMediaDataUrl = q.media.url;
+          document.getElementById('ed-media-url').value = '';
+          document.getElementById('ed-media-status').textContent = 'Kayıtlı dosya yüklü.';
+        } else {
+          editorMediaDataUrl = '';
+          document.getElementById('ed-media-url').value = q.media.url;
+          document.getElementById('ed-media-status').textContent = 'URL kullanılıyor.';
+        }
+      } else {
+        clearEditorMedia();
+      }
+      updateLivePreview();
+      document.getElementById('view-editor').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelEditQuestion() {
+      editingQuestionIndex = -1;
+      document.getElementById('editor-form-title').textContent = 'Yeni Soru Ekle';
+      document.getElementById('ed-submit-btn').textContent = 'Soruyu Listeye Ekle';
+      document.getElementById('ed-cancel-edit-btn').classList.add('hidden');
+      document.getElementById('editor-add-form').reset();
+      clearEditorMedia();
+      toggleEditorTypeFields();
+      updateLivePreview();
+    }
+
+    function toggleEditorTypeFields() {
+      const t = document.getElementById('ed-type').value;
+      document.getElementById('ed-options-container').classList.toggle('hidden', ['tf', 'type', 'slider', 'pin', 'wordcloud'].includes(t));
+      document.getElementById('ed-slider-container').classList.toggle('hidden', t !== 'slider');
+      document.getElementById('ed-correct-container').classList.toggle('hidden', ['poll', 'wordcloud', 'slider', 'pin'].includes(t));
+    }
+
+    function handleEditorAddQuestion(e) {
+      e.preventDefault();
+      const newQ = buildQuestionFromEditorForm();
+      if (editingQuestionIndex >= 0) {
+        questions[editingQuestionIndex] = newQ;
+        showToast('Soru güncellendi!', 'success');
+      } else {
+        questions.push(newQ);
+        showToast('Yeni soru eklendi!', 'success');
+      }
+      saveQuestions();
+      cancelEditQuestion();
+    }
+
+    function deleteQuestion(idx) {
+      questions.splice(idx, 1);
+      saveQuestions();
+      showToast('Soru silindi.', 'info');
+    }
+
+    function resetSampleQuiz() {
+      showConfirmModal('Örnek Seti Sıfırla', 'Mevcut sorular silinip 9 örnek soru geri yüklenecek. Emin misiniz?', () => {
+        questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        saveQuestions();
+        showToast('Örnek soru seti yüklendi!', 'success');
+      });
+    }
+
+    function exportQuizJSON() {
+      const blob = new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'AcilQuiz_Sorular.json';
+      a.click();
+    }
+
+    function importQuizJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            questions = parsed;
+            saveQuestions();
+            showToast(`${parsed.length} soru başarıyla içe aktarıldı!`, 'success');
+          }
+        } catch (err) {
+          showToast('JSON dosyası okunamadı!', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadCSVReport() {
+      if (!hostState) return;
+      const qList = hostState.questions || [];
+      let csv = '\uFEFFKatılımcı,Toplam Puan,Son Seri';
+      qList.forEach((_, i) => csv += `,Soru ${i + 1} Doğru mu?,Soru ${i + 1} Puan`);
+      csv += '\n';
+
+      getSortedPlayers().forEach(p => {
+        csv += `"${p.nick}",${p.score || 0},${p.streak || 0}`;
+        qList.forEach(q => {
+          const h = (p.history || {})[q.id];
+          csv += `,${h ? (h.isCorrect ? 'Evet' : 'Hayır') : 'Boş'},${h ? h.earned : 0}`;
+        });
+        csv += '\n';
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `AcilQuiz_Rapor_${hostPin}.csv`;
+      a.click();
+      showToast('CSV Raporu indirildi!', 'success');
+    }
+
+    /* =========================================================================
+       9. YARDIMCI FONKSİYONLAR & SVG
+       ========================================================================= */
+    function getQuestionTypeLabel(type) {
+      const map = {
+        quiz: 'Çoktan Seçmeli',
+        tf: 'Doğru / Yanlış',
+        multi: 'Çoklu Seçim',
+        puzzle: 'Sıralama',
+        type: 'Kısa Yanıt',
+        slider: 'Kaydırıcı (Tahmin)',
+        pin: 'Görsel İşaretleme',
+        poll: 'Anket (Puansız)',
+        wordcloud: 'Kelime Bulutu'
+      };
+      return map[type] || type;
+    }
+
+    function getQuestionTypeIcon(type) {
+      const map = {
+        quiz: 'fa-list-check', tf: 'fa-scale-balanced', multi: 'fa-square-check',
+        puzzle: 'fa-arrow-down-1-9', type: 'fa-keyboard', slider: 'fa-sliders',
+        pin: 'fa-location-crosshairs', poll: 'fa-chart-column', wordcloud: 'fa-cloud'
+      };
+      return map[type] || 'fa-circle-question';
+    }
+
+    function getCorrectAnswerText(q) {
+      if (q.type === 'quiz' || q.type === 'tf') return q.options[q.correct];
+      if (q.type === 'multi') return q.correct.map(i => q.options[i]).join(' • ');
+      if (q.type === 'puzzle') return q.correct.map((i, idx) => `${idx + 1}. ${q.options[i]}`).join(' → ');
+      if (q.type === 'type') return (q.acceptedAnswers || []).join(' / ');
+      if (q.type === 'slider') return `${q.target} ${q.unit || ''} (±${q.tolerance})`;
+      if (q.type === 'pin') return 'EKG üzerindeki R dalgası tepesi (QRS kompleksi)';
+      return 'Puansız katılımcı görüşü sorusu';
+    }
+
+    function getSampleEkgSvg(compact = false) {
+      return `<svg viewBox="0 0 400 140" class="w-full ${compact ? 'h-auto' : 'max-w-lg h-auto'} rounded-xl bg-slate-950">
+        <!-- Izgara -->
+        <defs>
+          <pattern id="smallGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(244,63,94,0.18)" stroke-width="0.6"/>
+          </pattern>
+        </defs>
+        <rect width="400" height="140" fill="url(#smallGrid)" />
+        <!-- EKG Çizgisi -->
+        <path d="M 0 85 L 95 85 Q 110 68 125 85 L 170 85 L 184 98 L 200 22 L 216 112 L 230 85 L 270 85 Q 295 55 320 85 L 400 85"
+          fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="110" y="60" fill="#94a3b8" font-size="11" font-weight="bold">P</text>
+        <text x="290" y="50" fill="#94a3b8" font-size="11" font-weight="bold">T</text>
+      </svg>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    /* =========================================================================
+       10. BAŞLANGIÇ (URL ?pin= DESTEĞİ & OTOMATİK OTURUM)
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadQuestions();
+      initFirebaseFromStorage();
+      toggleEditorTypeFields();
+      updateLivePreview();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlPin = params.get('pin');
+      if (urlPin) {
+        switchTab('player');
+        document.getElementById('player-input-pin').value = urlPin;
+        // Eğer aynı PIN'e ait kayıtlı nick varsa otomatik doldur
+        try {
+          const last = JSON.parse(localStorage.getItem('acilquiz_last_session') || 'null');
+          if (last && last.pin === urlPin && last.nick) {
+            document.getElementById('player-input-nick').value = last.nick;
+          }
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
